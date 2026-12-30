@@ -1,5 +1,9 @@
 # Blobby
 
+<p align="center">
+  <img src="assets/images/blobby/listing/blobby-cover.png" alt="Blobby sitting at its desk in a cozy pixel-art room" width="360">
+</p>
+
 Hatch Blobby, the VS Code chat pet, and raise it in a cozy pixel room. Feed it
 tokens, give it baths, squash the bugs on its floor, and pat, hug, or play
 fetch with three buttons. There are no meters to watch: the room shows when
@@ -10,6 +14,34 @@ of 96 looks, moves, emotes, and gear. Blobby never dies; it just sulks a little.
 Created by [@chryw](https://github.com/chryw). English only, for FoloToy AI
 Passport (Standard and Motion). No network or account is required to hatch and
 care for Blobby.
+
+**Get it:** [AI Passport app store](https://ai-passport.folotoy.com/plays/community/?id=425)
+· [中国站](https://ai-passport.folotoy.cn/plays/community/?id=3829)
+· [Firmware releases](https://github.com/chryw/vscode-blobby-tamagotchi/releases)
+
+| Care and affection | Room cues and settings | Closet | Field Notes |
+| :---: | :---: | :---: | :---: |
+| <img src="assets/images/blobby/listing/blobby-gestures.png" alt="Blobby getting a pat with a pixel heart, and taking a bubble bath" width="200"> | <img src="assets/images/blobby/listing/blobby-needs.png" alt="Room cues for hunger and glitches, a room customization picker, and the Settings screen" width="200"> | <img src="assets/images/blobby/listing/blobby-closet.png" alt="Closet previews of a purple look and a pink party hat" width="200"> | <img src="assets/images/blobby/listing/blobby-earn-learn.png" alt="A Field Notes quiz about MCP, its answer, and a joke punchline" width="200"> |
+
+## Quick start
+
+- On first start, set the clock: **UP** and **DOWN** change the hour, **OK**
+  moves to minutes, and **OK** again saves. To sync the time over Wi-Fi
+  instead, hold **OK** and press **OK** on **Set up Wi-Fi**. Join the hotspot
+  shown on screen with a phone using its password, open `192.168.4.1`, and save
+  a 2.4 GHz network. A Wi-Fi icon appears at the top once Blobby is online.
+- Tap **OK** five times to hatch the egg.
+- In the room, **UP** pats Blobby, a double-tap plays fetch, and a hold gives a
+  hug. A double-tap on **DOWN** squashes a bug, and a hold turns the lights off
+  or on. Double-tap **OK** for a snack, or hold **OK** for Stats.
+- Tap **OK** for the menu: **UP** and **DOWN** choose, **OK** opens, and holding
+  **OK** goes back. An empty bowl means Feed, stink lines mean Bath, bugs mean
+  Clean, and a red desk lamp means Patch.
+- Field Notes earn tokens and XP, and every 5 XP can drop a crate of new looks.
+  Blobby visits the desk on its own and never dies, so take your time.
+- You can play offline. To set up Wi-Fi later, open **Settings → Wi-Fi → Set up
+  Wi-Fi**. Wait for the Wi-Fi icon; if setup times out or shows **No luck**,
+  reopen it and try again. On the egg screen, hold **OK** for Help.
 
 ## On the device
 
@@ -112,11 +144,14 @@ of this build.
 
 ## Community listing
 
-The opening paragraph above is the listing description, and **Blobby** is the
-title. The [quick start](docs/development/release/blobby/how-to-play.en.txt)
-covers first-run controls. Blobby is listed on the China site (play 3829) and
-syncs to the Global site (play 425). Both use `standard` compatibility, since
-every action uses the three buttons; the game itself is English-only.
+The top of this README mirrors the store page: the opening paragraph is the
+listing description, **Blobby** is the title, and the Quick start matches
+[`how-to-play.en.txt`](docs/development/release/blobby/how-to-play.en.txt).
+Keep them in sync. Blobby is listed on the
+[China site](https://ai-passport.folotoy.cn/plays/community/?id=3829) (play 3829)
+and syncs to the [Global site](https://ai-passport.folotoy.com/plays/community/?id=425)
+(play 425). Both use `standard` compatibility, since every action uses the
+three buttons; the game itself is English-only.
 
 The [cover](assets/images/blobby/listing/blobby-cover.png) shows Blobby at its
 desk. Four gallery images show care reactions, room cues and settings, the

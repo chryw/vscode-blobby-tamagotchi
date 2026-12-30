@@ -3,3 +3,4 @@
 - In the room, UP pats Blobby, a double-tap plays fetch, and a hold gives a hug. A double-tap on DOWN squashes a bug, and a hold turns the lights off or on. Double-tap OK for a snack, or hold OK for Stats.
 - Tap OK for the menu: UP and DOWN choose, OK opens, and holding OK goes back. An empty bowl means Feed, stink lines mean Bath, bugs mean Clean, and a red desk lamp means Patch.
 - Field Notes earn tokens and XP, and every 5 XP can drop a crate of new looks. Blobby visits the desk on its own and never dies, so take your time.
+- You can play offline. To set up Wi-Fi later, open Settings → Wi-Fi → Set up Wi-Fi. Wait for the Wi-Fi icon; if setup times out or shows No luck, reopen it and try again. On the egg screen, hold OK for Help.

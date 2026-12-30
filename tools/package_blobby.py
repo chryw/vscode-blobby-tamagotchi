@@ -13,7 +13,9 @@ IMAGES = ("blobby-cover.png", "blobby-gestures.png", "blobby-needs.png", "blobby
 
 
 def listing_copy(readme: Path) -> tuple[str, str]:
-    listing = re.search(r"^# ([^\n]+)\n\n(.+?)\n\n", readme.read_text(encoding="utf-8"), re.M | re.S)
+    # The README may open with an HTML hero image before the description paragraph.
+    listing = re.search(r"^# ([^\n]+)\n\n(?:<p\b.*?</p>\n\n)?(.+?)\n\n", readme.read_text(encoding="utf-8"),
+                        re.M | re.S)
     if not listing:
         raise ValueError(f"{readme} must start with an app heading and description paragraph")
     title, description = listing.groups()

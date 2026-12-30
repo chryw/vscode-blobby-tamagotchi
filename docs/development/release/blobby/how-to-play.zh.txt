@@ -2,3 +2,4 @@
 - 连按 OK 五次，孵化蛋里的 Blobby。
 - 房间里：UP 单击摸摸、双击玩接球、长按拥抱；DOWN 双击踩 bug、长按开关灯；OK 双击喂零食，长按看状态。
 - 单击 OK 打开菜单，UP/DOWN 选择，OK 进入，长按 OK 返回。看到空碗、臭味线、bug 或红色台灯时，分别选 Feed、Bath、Clean、Patch。
+- Field Notes 可赚取经验值和 token；每攒够 5 点经验值，就可以打开一个补给箱。游戏支持离线游玩。之后想联网，到 Settings → Wi-Fi → Set up Wi-Fi；若设置超时或显示 No luck，重新打开设置再试。蛋还没孵化时，长按 OK 可查看 Help。
