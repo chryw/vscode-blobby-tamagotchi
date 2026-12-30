@@ -4,14 +4,14 @@
 
 # 自动构建与发布（CI / Build & Release）
 
-本仓库提供一套基于 GitHub Actions 的自动构建与发布流水线：push 到 `feature/blobby-tamagotchi` 时生成可下载的固件 artifact，打 tag 时自动编译固件并发布 Release。
+本仓库提供一套基于 GitHub Actions 的自动构建与发布流水线：push 到 `main` 时生成可下载的固件 artifact，打 tag 时自动编译固件并发布 Release。
 
 本文件与 `.github/workflows/build-firmware.yml` 一同维护，工作流行为变化时必须同步更新。
 
 ## 触发条件
 
 - **push tag**：当向仓库推送 tag（如 `v1.0.0`、`v0.1.0-feature/xxx`）时触发自动构建，并在构建成功后自动创建 Release（带固件产物）。
-- **push 到 `feature/blobby-tamagotchi`**：构建并上传 Actions artifact，不创建 Release。
+- **push 到 `main`**：构建并上传 Actions artifact，不创建 Release。
 - **workflow_dispatch**：可在 GitHub Actions 页面手动触发（用于调试/预发布验证）。
 
 > push 到其它分支不会触发构建；只有 tag 会创建 Release。

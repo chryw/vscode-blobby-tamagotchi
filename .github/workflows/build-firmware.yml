@@ -3,7 +3,7 @@ name: Build firmware
 on:
   push:
     branches:
-      - feature/blobby-tamagotchi
+      - main
     tags:
       - "**"
   workflow_dispatch:

@@ -4,7 +4,7 @@
 
 # Automated Build and Release
 
-`.github/workflows/build-firmware.yml` builds a downloadable firmware artifact on pushes to `feature/blobby-tamagotchi`, builds and publishes a GitHub Release for pushed tags, and supports manual dispatch. Keep this page synchronized with the workflow.
+`.github/workflows/build-firmware.yml` builds a downloadable firmware artifact on pushes to `main`, builds and publishes a GitHub Release for pushed tags, and supports manual dispatch. Keep this page synchronized with the workflow.
 
 The build job restores ccache, runs `./tools/validate.sh --firmware` with ESP-IDF 5.5.3 for ESP32-C3, verifies the bootloader, partition table, and application at the offsets generated in `flash_args`, checks the 8 MB Flash arguments and configured partition layout, then uploads `blobby-full.bin` and `blobby-preview.zip` in the `blobby-firmware` Actions artifact. The firmware file is identical to the verified `FoloToy-AI-Passport-full.bin` retained by the build tooling. The repository default places these images at `0x0`, `0x8000`, and `0x10000`; user-defined partition tables may change the application offset. Pushes to the app branch and manual runs publish a downloadable Actions artifact; only a tag run invokes the separate least-privilege GitHub Release job.
 
