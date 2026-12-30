@@ -1,0 +1,6 @@
+config BLOBBY_DEV_MODE
+    bool "Blobby Dev Mode (volatile test scenarios)"
+    default n
+    help
+        Add scenario presets to Settings and run without loading or saving
+        pet progress. Intended for emulator UI testing only.

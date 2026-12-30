@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "pack": "field-notes",
+  "version": 1,
+  "generated": "2026-12-29",
+  "cards": [
+    {
+      "id": "mcp-basics",
+      "topic": "tools",
+      "title": "MCP: One Plug",
+      "body": "MCP defines a standard way for AI apps to connect to tools and data. A host runs clients that talk to servers. For example, a calendar server could offer a tool that lists upcoming events.",
+      "tip": "Give each tool a small, clear job.",
+      "quiz": {
+        "q": "Which MCP component offers tools to the client?",
+        "choices": ["The model", "The server", "The chat history"],
+        "answer": 1
+      },
+      "explain": "The server offers tools, resources, or prompts. The host app connects to it through a client.",
+      "source": {
+        "title": "Model Context Protocol specification",
+        "url": "https://modelcontextprotocol.io/specification/latest",
+        "checked": "2026-12-29"
+      }
+    },
+    {
+      "id": "agent-hooks",
+      "topic": "workflow",
+      "title": "Agent Hooks",
+      "body": "A hook responds to a specific event. For example, VS Code can run a configured pre-tool hook to check a proposed tool call before it runs, without asking the model to remember the check.",
+      "tip": "Test the hook in the harness where it will run.",
+      "quiz": {
+        "q": "What triggers a configured pre-tool hook?",
+        "choices": ["A tool call", "A model update", "A reply from the user"],
+        "answer": 0
+      },
+      "explain": "The agent harness invokes the hook when the configured tool event occurs. The model does not have to request the hook.",
+      "source": {
+        "title": "Configure agent hooks in Visual Studio Code",
+        "url": "https://code.visualstudio.com/docs/agent-customization/hooks",
+        "checked": "2026-12-29"
+      }
+    },
+    {
+      "id": "waiting-for-user",
+      "topic": "workflow",
+      "title": "Waiting for Input",
+      "body": "An agent that stops working has not necessarily failed. GitHub's preview Agent Tasks API distinguishes waiting for user input from failure. A dashboard can tell you when to check on a task instead of treating every pause as an error.",
+      "tip": "Show waiting and failed as separate states.",
+      "quiz": {
+        "q": "In GitHub's Agent Tasks API, what should you do when a task is waiting for user input?",
+        "choices": ["Treat the task as failed", "Check what input the task needs", "Assume the PR was merged"],
+        "answer": 1
+      },
+      "explain": "Waiting for input is its own state. Check what the task is asking for rather than restarting it automatically.",
+      "source": {
+        "title": "Using Copilot cloud agent via the API",
+        "url": "https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-via-the-api",
+        "checked": "2026-12-29"
+      }
+    }
+  ],
+  "retired": []
+}

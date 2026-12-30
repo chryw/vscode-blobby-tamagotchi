@@ -1,0 +1,17 @@
+{
+  "name": "blobby-bridge",
+  "displayName": "Blobby Bridge",
+  "description": "Preview read-only local agent and GitHub counts for Blobby.",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "vscode": "^1.100.0" },
+  "extensionKind": ["ui"],
+  "main": "./extension.cjs",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "ws": "^8.18.3" },
+  "contributes": {
+    "commands": [
+      { "command": "blobby.preview", "title": "Blobby: Preview Work Stats" }
+    ]
+  }
+}

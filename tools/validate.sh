@@ -64,6 +64,7 @@ run_static_checks() {
 
     python3 tools/check_repo.py
     python3 tools/check_glyphs.py
+    python3 skills/blobby-quiz-curator/validate_pack.py main/field-notes.json
 
     actionlint_bin="$(resolve_actionlint)"
     if [[ -n "${actionlint_bin}" ]]; then
@@ -75,6 +76,9 @@ run_static_checks() {
     fi
 
     test_dir="$(mktemp -d /tmp/ai-passport-host-tests.XXXXXX)"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -DCONFIG_BLOBBY_DEV_MODE=1 -Imain \
+        tests/test_blobby_pet.c main/blobby_pet.c main/blobby_art.c main/blobby_sprites.c -o "${test_dir}/test_blobby_pet"
+    "${test_dir}/test_blobby_pet"
     # The baseline hardware-test demo (marked by main/demo.h) carries its own
     # host tests. Derivative application branches replace the demo and may
     # remove it entirely, so its tests run only while the demo is present; a

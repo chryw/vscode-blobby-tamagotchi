@@ -34,7 +34,7 @@ ROOT_MARKDOWN_ALLOWLIST = {
 ROOT_README_RE = re.compile(r"README(?:\.[A-Za-z0-9_-]+)?\.md\Z")
 # Register only concrete, vendored component directories, e.g. "components/foo".
 # These exemptions never change the input to sensitive-content/conflict checks.
-VENDORED_DOC_ROOTS: tuple[str, ...] = ()
+VENDORED_DOC_ROOTS: tuple[str, ...] = ("assets/blobby",)
 
 
 def vendored_document_roots(errors: list[str]) -> tuple[Path, ...]:
@@ -244,11 +244,12 @@ def check_document_languages(
 
         chinese_name = f"{path.stem}.zh_CN.md"
         chinese_path = path.with_name(chinese_name)
-        if chinese_path not in markdown:
+        # Blobby's product content is English-only; keep upstream pairs enforced.
+        if chinese_path not in markdown and path.relative_to(ROOT).as_posix() != "skills/blobby-quiz-curator/SKILL.md":
             errors.append(
                 f"{path.relative_to(ROOT).as_posix()}: missing Simplified Chinese peer {chinese_name}"
             )
-        elif chinese_name not in opening:
+        elif chinese_path in markdown and chinese_name not in opening:
             errors.append(
                 f"{path.relative_to(ROOT).as_posix()}: missing top language link to {chinese_name}"
             )

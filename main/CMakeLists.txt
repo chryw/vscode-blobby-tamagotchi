@@ -1,16 +1,7 @@
 idf_component_register(
-    SRCS "main.c"
-         "demo_navigation.c"
-         "ui_pixel.c"
-         "ui_pixel_math.c"
-         "demo_display.c"
-         "demo_button.c"
-         "demo_audio.c"
-         "demo_battery.c"
-         "demo_radio.c"
-         "demo_wifi.c"
-         "demo_ble.c"
-         "demo_low_power.c"
+    SRCS "blobby_app.c" "blobby_art.c" "blobby_net.c" "blobby_pet.c" "blobby_sprites.c" "blobby_room.c"
+         "blobby_font_16.c" "blobby_font_20.c" "blobby_font_32.c"
     INCLUDE_DIRS "."
-    REQUIRES bsp bt esp_event esp_hw_support esp_netif esp_timer esp_wifi nvs_flash
+    EMBED_TXTFILES "field-notes.json"
+    REQUIRES bsp esp_event esp_http_server esp_netif esp_timer esp_wifi json nvs_flash
 )
