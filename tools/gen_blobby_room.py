@@ -422,7 +422,22 @@ def crop(im, key):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview")
+    ap.add_argument("--art-dir", help="Optional directory containing replacement prop PNGs")
     args = ap.parse_args()
+    props = dict(PROPS)
+    if args.art_dir:
+        if not os.path.isdir(args.art_dir):
+            ap.error("--art-dir must be a directory")
+        for filename in sorted(os.listdir(args.art_dir)):
+            if not filename.lower().endswith(".png"):
+                continue
+            name = os.path.splitext(filename)[0]
+            if name not in props:
+                ap.error(f"unknown prop: {filename}")
+            with Image.open(os.path.join(args.art_dir, filename)) as replacement:
+                if replacement.size != props[name].size:
+                    ap.error(f"{filename} must be {props[name].width}x{props[name].height}")
+                props[name] = replacement.convert("RGBA")
     e = Emitter()
     base = room()
     e.rgb565("blobby_img_room", base)
@@ -433,7 +448,7 @@ def main():
         e.rgb565(f"blobby_img_bed_{i}", crop(room(bed=i), "bed"))
     for i in range(len(RUGS)):
         e.rgb565(f"blobby_img_rug_{i}", crop(room(rug=i), "rug"))
-    for name, im in PROPS.items():
+    for name, im in props.items():
         e.rgb565a8(f"blobby_img_{name}", im)
     for name in ICONS:
         e.a8("blobby_icon_" + name.replace("-", "_"), Image.open(os.path.join(ICON_DIR, name + ".png")))

@@ -14,6 +14,7 @@ typedef enum {
 void blobby_net_start(void);
 /* Opens the setup hotspot. Fills its name and password for the screen. */
 bool blobby_net_setup(const char **hotspot, const char **password);
+bool blobby_net_export(const char *json, const char **hotspot, const char **password);
 void blobby_net_cancel_setup(void);
 void blobby_net_forget(void);
 /* Runs deferred work from the app loop and returns the current state. */

@@ -48,7 +48,7 @@
 | 用 Motion 控制赛车 | [打开体感游戏专区](https://ai-passport.folotoy.cn/motion/)，选择「海湾竞速」，倾斜设备转向。请在支持蓝牙的电脑上使用 Chrome 或 Edge。 |
 | 了解像素宠物怎么玩 | [查看 AI 像素宠物](https://ai-passport.folotoy.cn/plays/ai-pixel-pet/) |
 | 使用设备、体验官方玩法 | [快速上手](https://ai-passport.folotoy.cn/guides/getting-started/) · [官方玩法](https://ai-passport.folotoy.cn/plays/) |
-| 让 AI 开发自定义应用 | [Agent 规范](/AGENTS.zh_CN.md) · [AI 开发指南](/docs/development/ai-guide.zh_CN.md) · [必需技能](/skills/README.zh_CN.md) |
+| 让 AI 开发自定义应用 | [Agent 规范](/AGENTS.md) · [AI 开发指南](/docs/development/ai-guide.zh_CN.md) · [必需技能](/skills/README.zh_CN.md) |
 | 准备环境、编译固件 | [环境准备](/docs/development/engineering/environment-setup.zh_CN.md) · [构建与测试](/docs/development/engineering/build-and-test.zh_CN.md) |
 | 了解硬件、参与贡献 | [硬件指南](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.zh_CN.md) · [贡献指南](/.github/CONTRIBUTING.zh_CN.md) |
 
@@ -189,7 +189,7 @@ docs/                    项目说明、变更记录、工程/协作规范与设
 sdkconfig.defaults       ESP32-C3、USB console、Flash、LVGL 默认配置
 partitions.csv           最简默认分区：NVS、PHY data 和单个 factory 应用
 dependencies.lock        可复现的 ESP-IDF Managed Component 解析结果
-AGENTS.md / AGENTS.zh_CN.md  AI agent 必读入口（英文 / 简体中文）
+AGENTS.md  AI agent 英文必读入口
 LICENSE                  仓库许可证
 ```
 

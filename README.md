@@ -1,12 +1,13 @@
 # Blobby
 
 An English-language pixel pet for FoloToy AI Passport (Standard and Motion).
-No network or account is required to hatch and care for Blobby. Wi-Fi is only
-used to keep the wall clock on real time.
+Created by [@chryw](https://github.com/chryw).
+No network or account is required to hatch and care for Blobby.
 
 ## On the device
 
-Blobby starts as an egg. Tap **OK** a few times to warm it until it hatches.
+Blobby starts as an egg. Tap **OK** five times to hatch it, or hold **OK** to
+read the manual while it's still in the shell.
 
 The home screen is just Blobby's room: no text, no meters. Blobby wanders the
 rug, and the room shows how it is doing.
@@ -20,8 +21,8 @@ rug, and the room shows how it is doing.
 | Rest | A sleepy face |
 | Repair | Glitch bars and a red desk lamp |
 
-The desk lamp gives a summary. Green means all good. Yellow means something
-needs care. Red means Blobby is glitching. The wall clock shows the real local
+The desk lamp has one job: tell you how Blobby is doing. Green means all good.
+Yellow means something needs care. Red means Blobby is glitching. The wall clock shows the real local
 time, and the window turns to night between 19:00 and 07:00. A Wi-Fi icon
 appears at the top while Blobby is online.
 
@@ -40,8 +41,9 @@ opens, and holding **OK** closes it. Blobby moves up so it stays visible.
   the room.
 - **Lights** puts Blobby to bed.
 - **Side gig** sends Blobby to the desk to earn tokens.
-- **Field Notes** has short readings with optional, untimed questions. Each new
-  card earns XP and tokens, whether you answer or skip.
+- **Field Notes** has short readings, untimed quizzes, puzzles, and jokes.
+  Complete a reading or puzzle to earn XP and tokens once, even if you skip
+  the question. Jokes just have a punchline.
 - **Drops** opens a crate for every 5 XP. A parachute brings in the next Look,
   Move, Emote, or Gear item.
 - **Closet** mixes the four slots freely: 24 items each, with 3 unlocked from
@@ -49,7 +51,29 @@ opens, and holding **OK** closes it. Blobby moves up so it stays visible.
 - **Room** changes the bed and rug. A new piece unlocks at each level from 2
   to 7.
 - **Stats** has three pages: meters and level, the Agent desk, and gestures.
-- **Settings** has brightness, screen-off timeout, the clock, and Wi-Fi.
+- **Help** has a four-page play guide and About. Before hatching, hold **OK**
+  to open it. Yellow highlights mark buttons, menu items, and cues to look
+  for in the room. Use **UP / DOWN** to read, and hold **OK** to go back.
+- **Settings** has brightness, screen-off timeout, the clock, Wi-Fi, sound,
+  and save export. **Sound** mutes the short menu and gameplay sounds.
+
+### Save and export
+
+The Passport saves progress automatically. To take a copy without moving the
+pet (or its furniture):
+
+1. Open **Settings → Export save** and press **OK**. Join the temporary Wi-Fi
+   shown on-screen and open `http://192.168.4.1` to download `blobby-save.json`.
+2. Hold **OK** on the Passport to close the hotspot, then reconnect your
+   computer to its usual Wi-Fi.
+3. Optional: in desktop VS Code with the Blobby companion loaded, run
+   **Blobby: Export Save to GitHub**. Select the file, review the data, and
+   confirm the GitHub account and upload.
+
+Anyone with the unlisted gist link can read the save. The export contains pet
+progress, not network credentials, GitHub tokens, or work stats. Downloading
+requires no account. This version exports snapshots; it does not restore them
+or sync progress between devices.
 
 ### Real time over Wi-Fi
 
@@ -74,9 +98,9 @@ works while online and lasts until the next sync. Progress and settings survive
 a reboot. Care timers run only while the device is on. Blobby never dies. After
 the screen turns off, the first press only wakes it.
 
-Wi-Fi is only used for the clock in this build. The Agent desk says it has no
-agent link yet. Agent stats sync, online rewards, and on-device pack updates are
-not part of this build.
+Wi-Fi is used for the clock and the local save download. The Agent desk does
+not yet sync live stats; online rewards and on-device pack updates are not part
+of this build.
 
 ## Emulator Dev Mode
 
@@ -101,6 +125,11 @@ The **DEV** badge distinguishes this build. Its console uses UART0 so the
 simulator can show test state in the Debug inspector. The Dev image does not
 read or write pet saves; the regular firmware does not include this menu.
 Use the Dev image in the emulator, not as the device release image.
+
+For the automated Help, gameplay content, mute, and export navigation scenario,
+run `node tests/blobby-simulator.cjs path/to/dev-full.bin` with the local
+simulator running. Set `PLAYWRIGHT_MODULE` to your installed Playwright module
+and optionally set `PASSPORT_SIM_URL` and `BLOBBY_SCREENSHOTS`.
 
 ## Work stats preview
 
@@ -160,6 +189,12 @@ converted with `npx lv_font_conv@1.5.3` into `main/blobby_font_{16,20,32}.c`
 
 Both generators need Pillow.
 
+Menu colors live in [`main/blobby_theme.h`](main/blobby_theme.h). To replace
+room props, put same-size, transparent PNGs named after the props (for example
+`duck.png`) under an asset directory and run
+`python tools/gen_blobby_room.py --art-dir assets/my-props`. The generator
+rejects unknown prop names and changed dimensions, so game layouts stay intact.
+
 ## Build
 
 Activate ESP-IDF 5.5.3 and run `./tools/validate.sh`. The verified merged
@@ -169,4 +204,8 @@ at `0x0`; this can reset stored data. See the upstream
 
 Use the [Blobby Quiz Curator](skills/blobby-quiz-curator/SKILL.md) to create and
 review new cards. In this build, the reviewed pack is bundled as
-[`main/field-notes.json`](main/field-notes.json).
+[`main/field-notes.json`](main/field-notes.json). To import a reviewed pack,
+validate it with the curator's script, copy it over the bundled JSON, and
+rebuild. Keep each card ID and reward slot stable across versions. Reordering
+cards does not reset earned XP. The firmware supports 16 active or retired
+reward slots; it does not fetch packs over the network.

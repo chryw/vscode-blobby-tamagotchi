@@ -1,7 +1,3 @@
-<p align="right">
-  <a href="AGENTS.zh_CN.md">简体中文</a> · <strong>English</strong>
-</p>
-
 # Repository Guidelines for AI Agents
 
 This file is the only mandatory entry point for AI-assisted work in this repository. Read task-specific documents from the routing table below; do not load every README by default.

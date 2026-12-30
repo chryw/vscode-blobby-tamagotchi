@@ -28,7 +28,6 @@ SECRET_PATTERNS = {
 }
 ROOT_MARKDOWN_ALLOWLIST = {
     "AGENTS.md",
-    "AGENTS.zh_CN.md",
     "README.md",
 }
 ROOT_README_RE = re.compile(r"README(?:\.[A-Za-z0-9_-]+)?\.md\Z")
@@ -104,7 +103,6 @@ def text_files() -> list[Path]:
 def check_required_files(errors: list[str]) -> None:
     required = (
         "AGENTS.md",
-        "AGENTS.zh_CN.md",
         "docs/CHANGELOG.md",
         ".github/CONTRIBUTING.md",
         ".github/CODE_OF_CONDUCT.md",
@@ -245,7 +243,11 @@ def check_document_languages(
         chinese_name = f"{path.stem}.zh_CN.md"
         chinese_path = path.with_name(chinese_name)
         # Blobby's product content is English-only; keep upstream pairs enforced.
-        if chinese_path not in markdown and path.relative_to(ROOT).as_posix() != "skills/blobby-quiz-curator/SKILL.md":
+        english_only = path.relative_to(ROOT).as_posix() in {
+            "AGENTS.md",
+            "skills/blobby-quiz-curator/SKILL.md",
+        }
+        if chinese_path not in markdown and not english_only:
             errors.append(
                 f"{path.relative_to(ROOT).as_posix()}: missing Simplified Chinese peer {chinese_name}"
             )

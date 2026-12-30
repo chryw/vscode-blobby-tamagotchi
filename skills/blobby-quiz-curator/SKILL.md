@@ -17,17 +17,18 @@ Read `main/field-notes.json` as the working pack and format example.
    correctly, answer incorrectly, or skip. No timer or accuracy-based reward.
 4. Record the source title, HTTPS URL, and exact date checked. Summarize in your
    own words. Do not copy prompts, titles, or content from the user's work.
-5. Keep existing card IDs stable. Never reuse a retired ID. Increment the pack
-   version and set the generation date. The device uses card positions for
-   offline progress, so append cards in the bundled pack without reordering or
-   removing existing entries until the firmware stores progress by ID.
+5. Keep each card's `id` and `slot` stable. The save records slots, not display
+   order. Reorder freely, but keep the ID, slot, and reason of retired cards
+   in `retired` and never reuse them. Increment the pack version and set the
+   generation date for each new bundle.
 6. Run `python3 skills/blobby-quiz-curator/validate_pack.py main/field-notes.json`.
    Review the title, longest choices, and takeaways at 240 x 320 before release.
    Hand the reviewed pack and a source summary to the maintainer. Do not publish
    or flash from this workflow.
 
-Write in plain English. Use printable ASCII only. Schema 1 allows 1-16 cards
+Write in plain English. Use printable ASCII only. Schema 2 allows 1-16 cards
 in the bundled 32 KiB pack. Title: 22 characters. Body including the example:
-360. Tip: 80. Question: 90. Each choice: 32. Takeaway: 170. The current firmware
-requires a quiz and takeaway for each bundled card; omit neither until it can
-display reading-only cards.
+360. Tip: 80. Question: 90. Each choice: 32. Takeaway: 170.
+Use `kind: note` for sourced readings with a quiz and tip, `kind: puzzle` for
+self-contained challenges with a quiz, and `kind: joke` for a setup (`body`)
+and punchline (`explain`) with no quiz or reward.

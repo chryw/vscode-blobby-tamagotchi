@@ -1,7 +1,7 @@
 {
   "name": "blobby-bridge",
   "displayName": "Blobby Bridge",
-  "description": "Preview read-only local agent and GitHub counts for Blobby.",
+  "description": "Preview work stats and export Blobby saves.",
   "version": "0.1.0",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
@@ -11,7 +11,8 @@
   "dependencies": { "ws": "^8.18.3" },
   "contributes": {
     "commands": [
-      { "command": "blobby.preview", "title": "Blobby: Preview Work Stats" }
+      { "command": "blobby.preview", "title": "Blobby: Preview Work Stats" },
+      { "command": "blobby.exportSave", "title": "Blobby: Export Save to GitHub" }
     ]
   }
 }

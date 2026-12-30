@@ -1,12 +1,15 @@
 #include "sdkconfig.h"
 #include "blobby_art.h"
+#include "blobby_content.h"
 #include "blobby_net.h"
 #include "blobby_pet.h"
 #include "blobby_room.h"
+#include "blobby_save_export.h"
+#include "blobby_sound.h"
+#include "blobby_theme.h"
 #include "bsp_battery.h"
 #include "bsp_button.h"
 #include "bsp_display.h"
-#include "cJSON.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -26,7 +29,6 @@ LV_FONT_DECLARE(blobby_font_20);
 LV_FONT_DECLARE(blobby_font_32);
 
 #define MINUTE_US (60LL * 1000 * 1000)
-#define NOTE_COUNT 16
 #define SAVE_VERSION 3
 #define TICK_MS 80
 #define FLOOR 288      /* Blobby's feet on the rug */
@@ -35,22 +37,12 @@ LV_FONT_DECLARE(blobby_font_32);
 #define PET_W (BLOBBY_ART_W / 2)
 #define PET_H (BLOBBY_ART_H / 2)
 
-#define C_PANEL 0x0f1722
-#define C_PANEL2 0x1b2838
-#define C_EDGE 0x34465c
-#define C_TEXT 0xe8f1ff
-#define C_SUB 0x9fb3c8
-#define C_DIM 0x6b7f99
-#define C_SEL 0xffcc66
-#define C_YELLOW 0xd29922
-#define C_GREEN 0x3fb950
-#define C_RED 0xf85149
-
 typedef enum {
     HOME, STATS, NOTES, READ, QUIZ, TAKEAWAY, CLOSET, DECOR, SETTINGS, CLOCK, WIFI,
 #ifdef CONFIG_BLOBBY_DEV_MODE
     DEV,
 #endif
+    HELP, HOW_TO, ABOUT, EXPORT,
 } screen_t;
 typedef enum { PANEL_NONE, PANEL_MENU, PANEL_FOOD } panel_t;
 typedef enum {
@@ -112,8 +104,9 @@ static QueueHandle_t keys;
 static nvs_handle_t storage;
 #endif
 static save_t state;
-static const cJSON *cards[NOTE_COUNT];
 static unsigned card_count;
+static bool muted, export_failed;
+static char export_json[BLOBBY_EXPORT_CAPACITY];
 static screen_t screen;
 static panel_t panel;
 static unsigned selected, note, menu_sel, tab, spot, warmth;
@@ -155,32 +148,24 @@ static struct {
 } sc;
 static uint16_t clock_buf[32 * 32] __attribute__((aligned(4)));
 
-extern const char field_notes[] asm("_binary_field_notes_json_start");
-
 static const char *const slot_names[] = { "Look", "Move", "Emote", "Gear" };
 static const lv_image_dsc_t *const slot_icons[] = {
     &blobby_icon_colors_swatch, &blobby_icon_human_arms_up, &blobby_icon_smile, &blobby_icon_crown,
 };
 typedef enum {
     MENU_FEED, MENU_PLAY, MENU_BATH, MENU_CLEAN, MENU_PATCH, MENU_LIGHTS, MENU_WORK, MENU_LEARN,
-    MENU_DROPS, MENU_CLOSET, MENU_ROOM, MENU_STATS, MENU_SETTINGS, MENU_COUNT,
+    MENU_DROPS, MENU_CLOSET, MENU_ROOM, MENU_STATS, MENU_SETTINGS, MENU_HELP, MENU_COUNT,
 } menu_t;
 static const struct { const lv_image_dsc_t *icon; const char *name; } menu_items[MENU_COUNT] = {
     { &blobby_icon_cake, "Feed" }, { &blobby_icon_gamepad, "Play" }, { &blobby_icon_waves, "Bath" },
     { &blobby_icon_brush, "Clean" }, { &blobby_icon_potion, "Patch" }, { &blobby_icon_lightbulb, "Lights" },
     { &blobby_icon_briefcase, "Side gig" }, { &blobby_icon_book_open, "Field Notes" }, { &blobby_icon_gift, "Drops" },
     { &blobby_icon_shirt, "Closet" }, { &blobby_icon_sofa, "Room" }, { &blobby_icon_chart_bar_big, "Stats" },
-    { &blobby_icon_sliders, "Settings" },
+    { &blobby_icon_sliders, "Settings" }, { &blobby_icon_book_open, "Help" },
 };
 static const lv_image_dsc_t *const food_imgs[BLOBBY_FOODS] = {
     &blobby_img_coin, &blobby_img_cookie, &blobby_img_chips, &blobby_img_java, &blobby_img_pizza,
 };
-
-static const char *text(const cJSON *obj, const char *key)
-{
-    const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, key));
-    return value ? value : "";
-}
 
 static bool clock_known(void)
 {
@@ -240,6 +225,10 @@ static void load(void)
     esp_err_t err = nvs_open("blobby", NVS_READWRITE, &storage);
     if (err != ESP_OK) ESP_LOGE(TAG, "Progress storage unavailable: %s", esp_err_to_name(err));
     if (storage) {
+        uint8_t value = 0;
+        err = nvs_get_u8(storage, "muted", &value);
+        if (err == ESP_OK) muted = value != 0;
+        else if (err != ESP_ERR_NVS_NOT_FOUND) ESP_LOGW(TAG, "Cannot read sound setting: %s", esp_err_to_name(err));
         union { save_t now; save_v2_t v2; save_v1_t v1; } blob;
         size_t size = sizeof(blob);
         err = nvs_get_blob(storage, "pet", &blob, &size);
@@ -250,7 +239,7 @@ static void load(void)
         } else if (err == ESP_OK) {
             ok = migrated = migrate(&blob, size);
         }
-        if (ok && blobby_valid(&state.pet) && state.last_note < NOTE_COUNT && state.last_choice <= 3) {
+        if (ok && blobby_valid(&state.pet) && state.last_note < BLOBBY_CARD_LIMIT && state.last_choice <= 3) {
             /* No RTC battery: resume from the last saved time until the clock is set again. */
             if (!clock_known() && state.clock >= CLOCK_VALID)
                 settimeofday(&(struct timeval){ .tv_sec = (time_t)state.clock }, NULL);
@@ -742,9 +731,8 @@ static void build_stats(lv_obj_t *root)
         icon(root, &blobby_icon_wifi, 12, 50, C_DIM, 1);
         label(root, 42, 54, "No agent link", C_TEXT, &blobby_font_20);
         lv_obj_t *body = label(root, 12, 86,
-            "No live agent stats on this device yet.\n\n"
-            "Until they sync, the desk lamp reports Blobby's own build: green is passing, "
-            "yellow wants attention, red is glitching.", C_SUB, &blobby_font_20);
+            "This desk tracks Blobby, not your agents. Even the lamp has a job:\n\n"
+            "Green: all good.\nYellow: check Stats.\nRed: use Patch.", C_SUB, &blobby_font_20);
         lv_obj_set_width(body, 216);
     } else {
         static const char *const gestures[][3] = {
@@ -792,7 +780,7 @@ static void build_closet(lv_obj_t *root)
     lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
     char status[32];
     if (open) snprintf(status, sizeof(status), "%s  %u of %u", slot_names[tab], selected + 1, blobby_choices((blobby_slot_t)tab));
-    else snprintf(status, sizeof(status), "In a future drop");
+    else snprintf(status, sizeof(status), "Locked: open more drops");
     lv_obj_t *s = label(root, 0, 256, status, open ? C_SUB : C_SEL, &blobby_font_20);
     lv_obj_set_width(s, 240);
     lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
@@ -831,8 +819,13 @@ static const char *const settings_items[] = {
 #ifdef CONFIG_BLOBBY_DEV_MODE
     "Dev Mode",
 #endif
+    "Sound", "Export save",
 };
 #define SETTINGS_COUNT (sizeof(settings_items) / sizeof(*settings_items))
+#define SET_SOUND (SETTINGS_COUNT - 2)
+#define SET_EXPORT (SETTINGS_COUNT - 1)
+
+static const char *const help_items[] = { "How to play", "About" };
 
 #ifdef CONFIG_BLOBBY_DEV_MODE
 static const char *const dev_items[BLOBBY_DEV_COUNT + 1] = {
@@ -859,6 +852,7 @@ static unsigned choices(void)
     case QUIZ: return 4;
     case SETTINGS: return SETTINGS_COUNT;
     case WIFI: return blobby_net_ssid()[0] ? 2 : 1;
+    case HELP: return 2;
 #ifdef CONFIG_BLOBBY_DEV_MODE
     case DEV: return BLOBBY_DEV_COUNT + 1;
 #endif
@@ -891,7 +885,8 @@ static void build_settings(lv_obj_t *root)
     } else {
         snprintf(clock, sizeof(clock), "--:--");
     }
-    const char *const values[] = { bright, off, clock, net_status(net), NULL };
+    const char *const values[SETTINGS_COUNT] = { bright, off, clock, net_status(net),
+        [SET_SOUND] = muted ? "Off" : "On" };
     page(root, "Settings", "OK: change  Hold OK: back");
     rows(root, settings_items, values, SETTINGS_COUNT, SETTINGS_COUNT, 52, 34);
 }
@@ -918,16 +913,21 @@ static void build_clock(lv_obj_t *root)
     lv_obj_set_width(colon, 16);
 }
 
+static void build_hotspot(lv_obj_t *root, const char *title, const char *hint)
+{
+    page(root, title, "Hold OK: close");
+    label(root, 12, 52, "On a phone or laptop,\njoin this Wi-Fi:", C_SUB, &blobby_font_20);
+    label(root, 12, 96, hotspot, C_SEL, &blobby_font_32);
+    label(root, 12, 136, "Password", C_SUB, &blobby_font_20);
+    label(root, 12, 156, hotspot_pass, C_TEXT, &blobby_font_32);
+    label(root, 12, 200, hint, C_SUB, &blobby_font_20);
+    label(root, 12, 220, "192.168.4.1", C_SEL, &blobby_font_32);
+}
+
 static void build_wifi(lv_obj_t *root)
 {
     if (net == BLOBBY_NET_SETUP) {
-        page(root, "Wi-Fi setup", "Hold OK: cancel");
-        label(root, 12, 52, "On a phone or laptop,\njoin this Wi-Fi:", C_SUB, &blobby_font_20);
-        label(root, 12, 96, hotspot, C_SEL, &blobby_font_32);
-        label(root, 12, 136, "Password", C_SUB, &blobby_font_20);
-        label(root, 12, 156, hotspot_pass, C_TEXT, &blobby_font_32);
-        label(root, 12, 200, "Then open this page:", C_SUB, &blobby_font_20);
-        label(root, 12, 220, "192.168.4.1", C_SEL, &blobby_font_32);
+        build_hotspot(root, "Wi-Fi setup", "Then open this page:");
         return;
     }
     page(root, "Wi-Fi", "OK: choose  Hold OK: back");
@@ -946,50 +946,82 @@ static void build_wifi(lv_obj_t *root)
     rows(root, items, NULL, choices(), 2, 184, 38);
 }
 
+static void build_help(lv_obj_t *root)
+{
+    if (screen == HELP) {
+        page(root, "Help", "OK: open  Hold OK: room");
+        rows(root, help_items, NULL, 2, 2, 52, 38);
+        return;
+    }
+    const bool guide = screen == HOW_TO;
+    page(root, guide ? blobby_help[selected].title : "About", "Up/Down: page  Hold OK: Help");
+    char index[24];
+    snprintf(index, sizeof(index), "How to play  %u / %u", selected + 1, (unsigned)BLOBBY_HELP_PAGES);
+    label(root, 12, 46, guide ? index : "BLOBBY / AI PASSPORT", C_SUB, &blobby_font_20);
+    lv_obj_t *body = label(reading_view(root, 72, 216), 0, 0,
+                           guide ? blobby_help[selected].body : blobby_about, C_TEXT, &blobby_font_20);
+    lv_label_set_recolor(body, true);
+    lv_obj_set_width(body, 204);
+    lv_obj_update_layout(reading);
+}
+
+static void build_export(lv_obj_t *root)
+{
+    if (net == BLOBBY_NET_SETUP) {
+        build_hotspot(root, "Download save", "Download from:");
+        return;
+    }
+    page(root, "Export save", "OK: start  Hold OK: back");
+    label(root, 12, 56, "Your pet stays put. Take a copy of its progress.\n\n"
+          "Join Blobby's temporary Wi-Fi to download the file. Use the VS Code companion to make a gist.", C_TEXT, &blobby_font_20);
+    if (export_failed) label(root, 12, 240, "Could not start. Try again.", C_RED, &blobby_font_20);
+}
+
 static void build_notes(lv_obj_t *root)
 {
-    const cJSON *card = card_count ? cards[note] : NULL;
+    const blobby_card_t *card = blobby_content_card(note);
     switch (screen) {
     case NOTES: {
         page(root, "Field Notes", "OK: read  Hold OK: back");
-        const char *names[NOTE_COUNT];
-        for (unsigned i = 0; i < card_count; ++i) names[i] = text(cards[i], "title");
+        const char *names[BLOBBY_CARD_LIMIT];
+        for (unsigned i = 0; i < card_count; ++i) names[i] = blobby_content_card(i)->title;
         if (card_count) rows(root, names, NULL, card_count, 6, 52, 38);
         else label(root, 12, 60, "Field Notes unavailable.", C_SEL, &blobby_font_20);
         break;
     }
     case READ: case TAKEAWAY: {
         page(root, NULL, "Up/Down: page   OK: next");
-        lv_obj_t *title = label(root, 12, 6, screen == READ ? text(card, "title") : answered_correctly ? "Nice catch!" :
-                                "Here's why", C_SEL, &blobby_font_32);
+        lv_obj_t *title = label(root, 12, 6, screen == READ ? card->title : card->kind == CARD_JOKE ? "Punchline" :
+                                answered_correctly ? "Checks pass!" : "Here's why", C_SEL, &blobby_font_32);
         lv_obj_set_width(title, 216);
         lv_obj_update_layout(title);
         const int top = 10 + lv_obj_get_height(title);
         lv_obj_t *content = label(reading_view(root, top, 288 - top), 0, 0, "", C_TEXT, &blobby_font_20);
         lv_obj_set_width(content, 204);
         if (screen == READ) {
-            lv_label_set_text_fmt(content, "%s\n\nTip: %s\n\nOK: Quick Check", text(card, "body"), text(card, "tip"));
+            if (card->tip) lv_label_set_text_fmt(content, "%s\n\nTip: %s\n\nOK: Quick Check", card->body, card->tip);
+            else lv_label_set_text_fmt(content, "%s\n\nOK: %s", card->body,
+                                       card->kind == CARD_JOKE ? "Reveal" : "Solve");
             lv_obj_update_layout(reading);
             for (unsigned i = 0; i < state.last_choice; ++i) lv_obj_scroll_by(reading, 0, -160, LV_ANIM_OFF);
         } else {
-            lv_label_set_text_fmt(content, "%s\n\nTip: %s\n\nOK: %s", text(card, "explain"), text(card, "tip"),
-                                  note + 1 < card_count ? "Next note" : "Back to list");
+            const char *next = note + 1 < card_count ? "Next card" : "Back to list";
+            if (card->tip) lv_label_set_text_fmt(content, "%s\n\nTip: %s\n\nOK: %s", card->explain, card->tip, next);
+            else lv_label_set_text_fmt(content, "%s\n\nOK: %s", card->explain, next);
         }
         break;
     }
     case QUIZ: {
-        page(root, "Quick Check", "Up/Down: choose   OK: answer");
-        const cJSON *quiz = cJSON_GetObjectItemCaseSensitive(card, "quiz");
-        const cJSON *choices_json = cJSON_GetObjectItemCaseSensitive(quiz, "choices");
+        page(root, card->kind == CARD_PUZZLE ? "Puzzle" : "Quick Check", "Up/Down: choose   OK: answer");
         lv_obj_t *view = reading_view(root, 46, 242);
-        lv_obj_t *question = label(view, 0, 0, text(quiz, "q"), C_TEXT, &blobby_font_20);
+        lv_obj_t *question = label(view, 0, 0, card->question, C_TEXT, &blobby_font_20);
         lv_obj_set_width(question, 204);
         lv_obj_update_layout(view);
         int y = lv_obj_get_height(question) + 10;
         lv_obj_t *focused = NULL;
         for (unsigned i = 0; i < 4; ++i) {
             const bool active = i == selected;
-            const char *value = i == 3 ? "Skip to takeaway" : cJSON_GetStringValue(cJSON_GetArrayItem(choices_json, (int)i));
+            const char *value = i == 3 ? "Skip to takeaway" : card->choices[i];
             lv_obj_t *row = rect(view, 0, y, 206, 30, active ? C_SEL : C_PANEL2);
             lv_obj_t *answer = label(row, 8, 5, value ? value : "", active ? C_PANEL : C_TEXT, &blobby_font_20);
             lv_obj_set_width(answer, 190);
@@ -1047,6 +1079,8 @@ static bool render(void)
     case SETTINGS: build_settings(root); break;
     case CLOCK: build_clock(root); break;
     case WIFI: build_wifi(root); break;
+    case HELP: case HOW_TO: case ABOUT: build_help(root); break;
+    case EXPORT: build_export(root); break;
 #ifdef CONFIG_BLOBBY_DEV_MODE
     case DEV:
         page(root, "Dev Mode", "OK: load  Hold OK: back");
@@ -1067,12 +1101,13 @@ static bool render(void)
     localtime_r(&now_s, &tm);
     ESP_LOGI("blobby-dev", "page=%d sel=%u panel=%d menu=%u tab=%u spot=%u stats=%u act=%s hatch=%u warm=%u xp=%u lv=%u "
              "tokens=%u fuel=%u joy=%u energy=%u hyg=%u cache=%u sleep=%u crates=%u outfit=%u/%u/%u/%u decor=%u/%u "
-             "needs=%u bright=%u timeout=%u clock=%02d:%02d correct=%u net=%s synced=%u",
+             "needs=%u bright=%u timeout=%u clock=%02d:%02d correct=%u net=%s synced=%u muted=%u card=%u scroll=%ld",
              screen, selected, panel, menu_sel, tab, spot, stats_page, act_names[activity], p->hatched, warmth, p->xp,
              blobby_level(p->xp), p->tokens, p->fuel, p->joy, p->energy, p->hygiene, p->cache, p->sleeping, p->crates,
              p->outfit[0], p->outfit[1], p->outfit[2], p->outfit[3], p->decor[0], p->decor[1], blobby_needs(p),
              p->brightness, p->timeout, tm.tm_hour, tm.tm_min, screen == TAKEAWAY && answered_correctly,
-             net_status(net), blobby_net_synced());
+             net_status(net), blobby_net_synced(), muted, note,
+             reading ? (long)lv_obj_get_scroll_bottom(reading) : 0L);
 #endif
     bsp_lvgl_unlock();
     return true;
@@ -1297,6 +1332,8 @@ static void start(act_t act, unsigned arg)
     act_arg = arg;
     act_start = esp_timer_get_time();
     act_end = act_start + act_ms[act] * 1000LL;
+    blobby_sound_play(act == ACT_REFUSE ? SOUND_ERROR :
+        act == ACT_HATCH || act == ACT_LEVEL || act == ACT_DROP ? SOUND_REWARD : SOUND_CARE);
 }
 
 static void unlocked_at(unsigned level, char *out, size_t size)
@@ -1377,8 +1414,9 @@ static void open_screen(screen_t page_id, unsigned focus)
 static void open_note(unsigned index)
 {
     note = index;
-    if (state.last_note != index) state.last_choice = 0;
-    state.last_note = index;
+    const unsigned slot = blobby_content_card(index)->slot;
+    if (state.last_note != slot) state.last_choice = 0;
+    state.last_note = slot;
     open_screen(READ, 0);
     save();
 }
@@ -1424,6 +1462,10 @@ static bool home_key(blobby_key_t key)
     blobby_pet_t *p = &state.pet;
     const bool tap = key.event == BSP_BTN_CLICK, twice = key.event == BSP_BTN_DOUBLE, hold = key.event == BSP_BTN_LONG;
     if (!p->hatched) {
+        if (key.button == BSP_BTN_OK && hold) {
+            open_screen(HELP, 0);
+            return true;
+        }
         if (key.button != BSP_BTN_OK || !(tap || twice)) return false;
         warmth += twice ? 2 : 1;
         start(warmth >= WARMTH_TO_HATCH ? ACT_HATCH : ACT_WARM, 0);
@@ -1454,6 +1496,7 @@ static bool home_key(blobby_key_t key)
         case MENU_ROOM: spot = BLOBBY_BED; open_screen(DECOR, p->decor[BLOBBY_BED]); break;
         case MENU_STATS: stats_page = 0; open_screen(STATS, 0); break;
         case MENU_SETTINGS: open_screen(SETTINGS, 0); break;
+        case MENU_HELP: open_screen(HELP, 0); break;
         default: break;
         }
         return true;
@@ -1507,6 +1550,40 @@ static bool page_key(blobby_key_t key)
     const bool tap = key.event == BSP_BTN_CLICK || key.event == BSP_BTN_DOUBLE, hold = key.event == BSP_BTN_LONG;
     blobby_pet_t *p = &state.pet;
     switch (screen) {
+    case HOW_TO: case ABOUT:
+        if (key.button == BSP_BTN_OK) {
+            if (!hold) return false;
+            open_screen(HELP, screen == ABOUT ? 1 : 0);
+            return true;
+        }
+        if (!bsp_lvgl_lock(1000)) {
+            ESP_LOGE(TAG, "Cannot page Help");
+            return false;
+        }
+        const bool down = key.button == BSP_BTN_DOWN;
+        const bool can_scroll = reading && (down ? lv_obj_get_scroll_bottom(reading) > 0 : lv_obj_get_scroll_y(reading) > 0);
+        if (can_scroll) lv_obj_scroll_by(reading, 0, down ? -160 : 160, LV_ANIM_OFF);
+        bsp_lvgl_unlock();
+        if (can_scroll) {
+            blobby_sound_play(SOUND_TICK);
+            return false;
+        }
+        if (screen == ABOUT || (down ? selected + 1 == BLOBBY_HELP_PAGES : selected == 0)) return false;
+        selected = down ? selected + 1 : selected - 1;
+        return true;
+    case EXPORT:
+        if (key.button != BSP_BTN_OK) return false;
+        if (hold) {
+            if (net == BLOBBY_NET_SETUP) blobby_net_cancel_setup();
+            net = blobby_net_poll();
+            open_screen(SETTINGS, SET_EXPORT);
+        } else if (net != BLOBBY_NET_SETUP) {
+            export_failed = !blobby_save_export(export_json, sizeof(export_json), p) ||
+                            !blobby_net_export(export_json, &hotspot, &hotspot_pass);
+            if (export_failed) ESP_LOGW(TAG, "Cannot offer save download");
+            net = blobby_net_poll();
+        } else return false;
+        return true;
     case STATS:
         if (key.button == BSP_BTN_OK) {
             if (!hold) return false;
@@ -1596,7 +1673,8 @@ static bool page_key(blobby_key_t key)
                 int32_t offset = lv_obj_get_scroll_y(reading);
                 bsp_lvgl_unlock();
                 if (screen == READ) {
-                    state.last_choice = offset > 0 ? (offset + 159) / 160 : 0;
+                    const int pages = offset > 0 ? (offset + 159) / 160 : 0;
+                    state.last_choice = pages > 3 ? 3 : pages;
                     save();
                 }
             } else {
@@ -1611,14 +1689,18 @@ static bool page_key(blobby_key_t key)
     }
     if (!tap) return false;
     switch (screen) {
+    case HELP: open_screen(selected == 0 ? HOW_TO : ABOUT, 0); break;
     case NOTES: if (card_count) open_note(selected); break;
-    case READ: open_screen(QUIZ, 0); break;
+    case READ:
+        if (blobby_content_card(note)->kind == CARD_JOKE) open_screen(TAKEAWAY, 0);
+        else open_screen(QUIZ, 0);
+        break;
     case QUIZ: {
-        const cJSON *quiz = cJSON_GetObjectItemCaseSensitive(cards[note], "quiz");
-        const cJSON *answer = cJSON_GetObjectItemCaseSensitive(quiz, "answer");
-        answered_correctly = selected < 3 && cJSON_IsNumber(answer) && answer->valueint == (int)selected;
-        if (!(p->notes & (1U << note))) {
-            p->notes |= 1U << note;
+        const blobby_card_t *card = blobby_content_card(note);
+        const unsigned bit = 1U << card->slot;
+        answered_correctly = selected == card->answer;
+        if (!(p->notes & bit)) {
+            p->notes |= bit;
             const unsigned level = blobby_level(p->xp);
             blobby_read(p);
             level_pending |= blobby_level(p->xp) > level;
@@ -1648,6 +1730,24 @@ static bool page_key(blobby_key_t key)
             break;
         } else if (selected == 3) {
             open_screen(WIFI, 0);
+            break;
+        } else if (selected == SET_SOUND) {
+            const bool next = !muted;
+#ifndef CONFIG_BLOBBY_DEV_MODE
+            esp_err_t err = storage ? nvs_set_u8(storage, "muted", next) : ESP_ERR_INVALID_STATE;
+            if (err == ESP_OK) err = nvs_commit(storage);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Cannot save sound setting: %s", esp_err_to_name(err));
+                blobby_sound_play(SOUND_ERROR);
+                return false;
+            }
+#endif
+            muted = next;
+            blobby_sound_enable(!muted);
+            break;
+        } else if (selected == SET_EXPORT) {
+            export_failed = false;
+            open_screen(EXPORT, 0);
             break;
         }
 #ifdef CONFIG_BLOBBY_DEV_MODE
@@ -1686,8 +1786,9 @@ static bool process_key(blobby_key_t key)
     if (key.button == BSP_BTN_OK && key.event == BSP_BTN_LONG) suppress_click = true;
     else if (key.button == BSP_BTN_OK && suppress_click) return false;
     if (activity != ACT_NONE) return false; /* let the scene finish */
-    if (screen == HOME) return home_key(key);
-    return page_key(key);
+    const bool changed = screen == HOME ? home_key(key) : page_key(key);
+    if (changed && activity == ACT_NONE) blobby_sound_play(key.button == BSP_BTN_OK ? SOUND_OK : SOUND_TICK);
+    return changed;
 }
 
 static void on_key(bsp_btn_t button, bsp_btn_ev_t event, void *context)
@@ -1712,14 +1813,10 @@ void app_main(void)
 #ifdef CONFIG_BLOBBY_DEV_MODE
     if (!clock_known()) set_clock(9, 41); /* emulator runs start at a fixed daytime */
 #endif
-    cJSON *pack = cJSON_Parse(field_notes);
-    const cJSON *array = cJSON_GetObjectItemCaseSensitive(pack, "cards");
-    const cJSON *card;
-    cJSON_ArrayForEach(card, array) {
-        if (card_count == NOTE_COUNT) break;
-        cards[card_count++] = card;
-    }
-    if (!card_count) ESP_LOGE(TAG, "Bundled Field Notes pack is unreadable");
+    if (!blobby_content_load()) ESP_LOGE(TAG, "Bundled Field Notes pack is unreadable");
+    card_count = blobby_content_count();
+    for (unsigned i = 0; i < card_count; ++i)
+        if (blobby_content_card(i)->slot == state.last_note) note = i;
     bool battery_ready = bsp_battery_init() == ESP_OK;
     if (!battery_ready) ESP_LOGW(TAG, "Battery indicator unavailable");
     if (bsp_display_init() != ESP_OK || !bsp_lvgl_init()) {
@@ -1732,6 +1829,7 @@ void app_main(void)
         return;
     }
     bsp_display_backlight(state.pet.brightness);
+    blobby_sound_enable(!muted);
     if (!clock_known()) open_clock(true);
     battery_soc = battery_ready ? bsp_battery_soc() : -1;
     render();
@@ -1780,7 +1878,7 @@ void app_main(void)
         if (activity != ACT_NONE && now >= act_end) changed = finish() || changed;
         const blobby_net_state_t was = net;
         net = blobby_net_poll();
-        if (net != was && (screen == HOME || screen == SETTINGS || screen == WIFI)) changed = true;
+        if (net != was && (screen == HOME || screen == SETTINGS || screen == WIFI || screen == EXPORT)) changed = true;
         if (night() != dark) {
             dark = !dark;
             changed = changed || screen == HOME || screen == DECOR;

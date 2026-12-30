@@ -37,8 +37,8 @@ static const char page_html[] =
     "<title>Blobby Wi-Fi</title><style>body{font:17px system-ui;max-width:22em;margin:2em auto;padding:0 1em;"
     "background:#0f1722;color:#e8f1ff}input,button{display:block;width:100%;box-sizing:border-box;margin:.3em 0 1em;"
     "padding:.6em;font:inherit;border-radius:6px;border:1px solid #34465c}button{background:#ffcc66;border:0}"
-    "p{color:#9fb3c8}</style><h1>Blobby Wi-Fi</h1><p>Pick the network Blobby should use to keep its clock on time. "
-    "2.4 GHz networks only.</p><form method=post action=/save onsubmit='z()'><label>Network name"
+    "p{color:#9fb3c8}</style><h1>Blobby Wi-Fi</h1><p>Pick a 2.4 GHz network so Blobby can set its clock. "
+    "The moon has a shift to cover.</p><form method=post action=/save onsubmit='z()'><label>Network name"
     "<input name=ssid maxlength=32 required autocapitalize=off></label><label>Password"
     "<input name=password type=password maxlength=63></label><input type=hidden name=tz id=tz>"
     "<input type=hidden name=t id=t><button>Save</button></form><script>"
@@ -233,7 +233,15 @@ static void close_setup(void)
     esp_wifi_stop();
 }
 
-bool blobby_net_setup(const char **hotspot, const char **password)
+static esp_err_t on_download(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"blobby-save.json\"");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, req->user_ctx, HTTPD_RESP_USE_STRLEN);
+}
+
+static bool open_hotspot(const char *json, const char **hotspot, const char **password)
 {
     if (s_state != BLOBBY_NET_SETUP) {
         if (!init()) return false;
@@ -255,10 +263,11 @@ bool blobby_net_setup(const char **hotspot, const char **password)
             err = httpd_start(&s_http, &http);
         }
         if (err == ESP_OK) {
-            const httpd_uri_t get = { .uri = "/", .method = HTTP_GET, .handler = on_page };
+            const httpd_uri_t get = { .uri = "/", .method = HTTP_GET,
+                .handler = json ? on_download : on_page, .user_ctx = (void *)json };
             const httpd_uri_t post = { .uri = "/save", .method = HTTP_POST, .handler = on_save };
             err = httpd_register_uri_handler(s_http, &get);
-            if (err == ESP_OK) err = httpd_register_uri_handler(s_http, &post);
+            if (err == ESP_OK && !json) err = httpd_register_uri_handler(s_http, &post);
         }
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Cannot open the setup hotspot: %s", esp_err_to_name(err));
@@ -272,6 +281,16 @@ bool blobby_net_setup(const char **hotspot, const char **password)
     *hotspot = s_hotspot;
     *password = s_hotspot_pass;
     return true;
+}
+
+bool blobby_net_setup(const char **hotspot, const char **password)
+{
+    return open_hotspot(NULL, hotspot, password);
+}
+
+bool blobby_net_export(const char *json, const char **hotspot, const char **password)
+{
+    return open_hotspot(json, hotspot, password);
 }
 
 void blobby_net_cancel_setup(void)

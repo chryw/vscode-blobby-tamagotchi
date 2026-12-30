@@ -194,7 +194,7 @@ docs/                    Project docs, changelog, engineering/contribution rules
 sdkconfig.defaults       ESP32-C3, USB console, Flash, and LVGL defaults
 partitions.csv           Minimal default: NVS, PHY data, and one factory application
 dependencies.lock        Reproducible ESP-IDF Managed Component resolution
-AGENTS.md / AGENTS.zh_CN.md  Mandatory AI-agent entry point (English / Simplified Chinese)
+AGENTS.md  Mandatory English AI-agent entry point
 LICENSE                  Repository license
 ```
 

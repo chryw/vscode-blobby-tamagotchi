@@ -33,14 +33,14 @@ def validate(raw):
     require(len(raw) <= 32 * 1024, "pack exceeds 32 KiB")
     pack = json.loads(raw)
     require(isinstance(pack, dict), "pack must be an object")
-    require(type(pack.get("schema")) is int and pack["schema"] == 1, "expected schema 1")
+    require(type(pack.get("schema")) is int and pack["schema"] == 2, "expected schema 2")
     check_id(pack.get("pack"))
     require(type(pack.get("version")) is int and pack["version"] > 0, "expected positive version")
     generated = check_date(pack.get("generated"))
     cards, retired = pack.get("cards"), pack.get("retired")
     require(isinstance(cards, list) and 1 <= len(cards) <= 16, "expected 1-16 cards")
     require(isinstance(retired, list), "retired must be an array")
-    seen = set()
+    seen, slots = set(), set()
     for collection, is_retired in ((retired, True), (cards, False)):
         for i, card in enumerate(collection):
             try:
@@ -49,16 +49,21 @@ def validate(raw):
                 check_id(cid)
                 require(cid not in seen, "duplicate or retired ID")
                 seen.add(cid)
+                slot = card.get("slot")
+                require(type(slot) is int and 0 <= slot < 16 and slot not in slots, "invalid or duplicate slot")
+                slots.add(slot)
                 if is_retired:
                     check_text(card.get("reason"), 160)
                     continue
-                require(card.get("topic") in ("context", "tools", "workflow", "safety", "evals", "models"),
-                        "unknown topic")
-                for field, limit in (("title", 22), ("body", 360), ("tip", 80), ("explain", 170)):
+                kind = card.get("kind")
+                require(kind in ("note", "puzzle", "joke"), "unknown card kind")
+                for field, limit in (("title", 22), ("body", 360), ("explain", 170)):
                     try:
                         check_text(card.get(field), limit)
                     except ValueError as exc:
                         raise ValueError(f"{field}: {exc}") from exc
+                if kind == "joke":
+                    continue
                 quiz = card.get("quiz")
                 require(isinstance(quiz, dict), "expected a quiz")
                 check_text(quiz.get("q"), 90)
@@ -68,6 +73,11 @@ def validate(raw):
                     check_text(choice, 32)
                 require(len({choice.strip().casefold() for choice in choices}) == 3, "choices must differ")
                 require(type(quiz.get("answer")) is int and 0 <= quiz["answer"] < 3, "invalid answer index")
+                if kind == "puzzle":
+                    continue
+                check_text(card.get("tip"), 80)
+                require(card.get("topic") in ("context", "tools", "workflow", "safety", "evals", "models"),
+                        "unknown topic")
                 source = card.get("source")
                 require(isinstance(source, dict), "expected a source")
                 check_text(source.get("title"), 160)

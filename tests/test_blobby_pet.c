@@ -1,4 +1,5 @@
 #include "blobby_pet.h"
+#include "blobby_save_export.h"
 #include <assert.h>
 #include <string.h>
 
@@ -235,6 +236,24 @@ static void test_art(void)
     assert(!memcmp(a + cells * 2, b + cells * 2, cells));
 }
 
+static void test_save_export(void)
+{
+    blobby_pet_t pet = blobby_new_pet();
+    pet.hatched = true;
+    pet.xp = 10;
+    pet.notes = 1U << 3;
+    pet.decor[BLOBBY_BED] = 1;
+    char json[BLOBBY_EXPORT_CAPACITY];
+    assert(!blobby_save_export(json, 20, &pet));
+    assert(blobby_save_export(json, sizeof(json), &pet));
+    assert(strstr(json, "\"format\": \"blobby-save\""));
+    assert(strstr(json, "\"xp\": 10"));
+    assert(strstr(json, "\"hatched\": true"));
+    assert(strstr(json, "\"completedSlots\": 8"));
+    assert(strstr(json, "\"decor\": [1, 0]"));
+    assert(!strstr(json, "clock") && !strstr(json, "password") && !strstr(json, "ssid"));
+}
+
 int main(void)
 {
     test_care();
@@ -245,4 +264,5 @@ int main(void)
     test_dev_scenarios();
 #endif
     test_art();
+    test_save_export();
 }

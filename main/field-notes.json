@@ -1,15 +1,17 @@
 {
-  "schema": 1,
+  "schema": 2,
   "pack": "field-notes",
-  "version": 1,
+  "version": 2,
   "generated": "2026-12-29",
   "cards": [
     {
       "id": "mcp-basics",
+      "slot": 0,
+      "kind": "note",
       "topic": "tools",
       "title": "MCP: One Plug",
       "body": "MCP defines a standard way for AI apps to connect to tools and data. A host runs clients that talk to servers. For example, a calendar server could offer a tool that lists upcoming events.",
-      "tip": "Give each tool a small, clear job.",
+      "tip": "Give each tool one job. Your calendar does not need a promotion.",
       "quiz": {
         "q": "Which MCP component offers tools to the client?",
         "choices": ["The model", "The server", "The chat history"],
@@ -24,6 +26,8 @@
     },
     {
       "id": "agent-hooks",
+      "slot": 1,
+      "kind": "note",
       "topic": "workflow",
       "title": "Agent Hooks",
       "body": "A hook responds to a specific event. For example, VS Code can run a configured pre-tool hook to check a proposed tool call before it runs, without asking the model to remember the check.",
@@ -42,10 +46,12 @@
     },
     {
       "id": "waiting-for-user",
+      "slot": 2,
+      "kind": "note",
       "topic": "workflow",
       "title": "Waiting for Input",
       "body": "An agent that stops working has not necessarily failed. GitHub's preview Agent Tasks API distinguishes waiting for user input from failure. A dashboard can tell you when to check on a task instead of treating every pause as an error.",
-      "tip": "Show waiting and failed as separate states.",
+      "tip": "Show waiting and failed separately. A question is not a crash.",
       "quiz": {
         "q": "In GitHub's Agent Tasks API, what should you do when a task is waiting for user input?",
         "choices": ["Treat the task as failed", "Check what input the task needs", "Assume the PR was merged"],
@@ -57,6 +63,27 @@
         "url": "https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-via-the-api",
         "checked": "2026-12-29"
       }
+    },
+    {
+      "id": "two-green-checks",
+      "slot": 3,
+      "kind": "puzzle",
+      "title": "Two Green Checks",
+      "body": "Blobby can merge only when both Build and Tests pass. Build passed on the old commit. Tests passed on the newest one.",
+      "quiz": {
+        "q": "What's missing?",
+        "choices": ["Build on the latest commit", "Tests on the old commit", "Nothing. Ship it."],
+        "answer": 0
+      },
+      "explain": "Both checks need to cover the same revision. Run Build on the newest commit before you merge."
+    },
+    {
+      "id": "context-window",
+      "slot": 4,
+      "kind": "joke",
+      "title": "Window Seat",
+      "body": "Why did Blobby move its desk next to the window?",
+      "explain": "It asked for more context and Facilities took a guess."
     }
   ],
   "retired": []

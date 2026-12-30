@@ -207,23 +207,14 @@ class RootMarkdownLanguageTest(unittest.TestCase):
         readme = self.document("README.md", "# 项目说明\n\n没有英文或中文配对。\n")
         self.assertEqual(self.language_errors([readme]), [])
 
-    def test_root_agents_requires_english_and_chinese_peer(self) -> None:
-        agents = self.document("AGENTS.md", "# 仓库规范\n")
+    def test_root_agents_is_english_only(self) -> None:
+        agents = self.document("AGENTS.md", "# Repository Guidelines\n")
         errors = self.language_errors([agents])
-        self.assertTrue(any("missing Simplified Chinese peer AGENTS.zh_CN.md" in error for error in errors))
-        self.assertTrue(any("default Markdown must use English prose" in error for error in errors))
+        self.assertEqual(errors, [])
 
-        files = [
-            self.document(
-                "AGENTS.md",
-                '<a href="AGENTS.zh_CN.md">简体中文</a>\n# Repository Guidelines\n',
-            ),
-            self.document(
-                "AGENTS.zh_CN.md",
-                '<a href="AGENTS.md">English</a>\n# AI 仓库规范\n',
-            ),
-        ]
-        self.assertEqual(self.language_errors(files), [])
+        agents.write_text("# 仓库规范\n", encoding="utf-8")
+        errors = self.language_errors([agents])
+        self.assertTrue(any("default Markdown must use English prose" in error for error in errors))
 
     def test_root_multilingual_links_must_be_reciprocal(self) -> None:
         chinese = self.document("README.md", '<a href="README.en_US.md">English</a>\n')

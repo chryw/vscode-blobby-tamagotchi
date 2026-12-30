@@ -79,7 +79,7 @@ require rewriting or translating the original upstream documents.
 
 ## Placement
 
-- Keep the tracked repository root limited to the AI entry point (`AGENTS.md` and its maintained Simplified Chinese companion `AGENTS.zh_CN.md`), optional fork README files, license/build manifests, and ESP-IDF configuration.
+- Keep the tracked repository root limited to the English-only AI entry point (`AGENTS.md`), optional fork README files, license/build manifests, and ESP-IDF configuration.
 - Put project documentation and history in `docs/`, grouped by contribution, development, hardware, and software responsibility.
 - Put GitHub-recognized community files, templates, issue forms, and workflows in `.github/`.
 - Put reusable binary/source assets in `assets/`, project skills in `skills/`, and automation in `tools/`.

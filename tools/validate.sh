@@ -77,7 +77,8 @@ run_static_checks() {
 
     test_dir="$(mktemp -d /tmp/ai-passport-host-tests.XXXXXX)"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -DCONFIG_BLOBBY_DEV_MODE=1 -Imain \
-        tests/test_blobby_pet.c main/blobby_pet.c main/blobby_art.c main/blobby_sprites.c -o "${test_dir}/test_blobby_pet"
+        tests/test_blobby_pet.c main/blobby_pet.c main/blobby_art.c main/blobby_sprites.c main/blobby_save_export.c \
+        -o "${test_dir}/test_blobby_pet"
     "${test_dir}/test_blobby_pet"
     # The baseline hardware-test demo (marked by main/demo.h) carries its own
     # host tests. Derivative application branches replace the demo and may

@@ -1,10 +1,39 @@
 const vscode = require('vscode');
 const path = require('node:path');
 const { readLocal, readGitHub } = require('./sources.cjs');
+const { validateSave, createGist } = require('./save.cjs');
+
+async function exportSave() {
+    const [file] = await vscode.window.showOpenDialog({
+        canSelectMany: false, filters: { 'Blobby save': ['json'] }, openLabel: 'Review Blobby save',
+    }) ?? [];
+    if (!file) return;
+    try {
+        if ((await vscode.workspace.fs.stat(file)).size > 2048) throw new Error('That file is larger than a Blobby save.');
+        const save = validateSave(await vscode.workspace.fs.readFile(file));
+        const preview = await vscode.workspace.openTextDocument({
+            language: 'json', content: JSON.stringify(save, null, 2) + '\n',
+        });
+        await vscode.window.showTextDocument(preview);
+        const session = await vscode.authentication.getSession('github', ['gist'], { createIfNone: true });
+        const choice = await vscode.window.showWarningMessage('Create an unlisted Blobby save gist?', {
+            modal: true,
+            detail: `GitHub account: ${session.account.label}\nAnyone with the gist link can read this save.`,
+        }, 'Create Gist');
+        if (choice !== 'Create Gist') return;
+        const url = await createGist(save, session.accessToken);
+        if (await vscode.window.showInformationMessage('Blobby save exported. The duck stayed put.', 'Open Gist') === 'Open Gist') {
+            await vscode.env.openExternal(vscode.Uri.parse(url));
+        }
+    } catch (error) {
+        vscode.window.showErrorMessage(`Blobby export failed: ${error.message}`);
+    }
+}
 
 function activate(context) {
     const channel = vscode.window.createOutputChannel('Blobby Work Stats');
-    context.subscriptions.push(channel, vscode.commands.registerCommand('blobby.preview', async () => {
+    context.subscriptions.push(channel, vscode.commands.registerCommand('blobby.exportSave', exportSave),
+        vscode.commands.registerCommand('blobby.preview', async () => {
         const request = await vscode.window.showQuickPick([
             { label: 'Local Agent Host', detail: 'Read session statuses on this computer only.', value: 'local' },
             { label: 'Public GitHub repository', detail: 'Read your counts for one public repository.', value: 'github' },
