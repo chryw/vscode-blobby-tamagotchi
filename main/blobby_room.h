@@ -5,6 +5,18 @@
 
 extern const lv_image_dsc_t blobby_img_room;
 extern const lv_image_dsc_t blobby_img_window_night;
+extern const lv_image_dsc_t blobby_img_window_dawn;
+extern const lv_image_dsc_t blobby_img_window_afternoon;
+extern const lv_image_dsc_t blobby_img_window_dusk;
+extern const lv_image_dsc_t blobby_img_curtain_alt;
+extern const lv_image_dsc_t blobby_img_wall_alt;
+extern const lv_image_dsc_t blobby_img_floor_alt;
+extern const lv_image_dsc_t blobby_img_plant_alt;
+extern const lv_image_dsc_t blobby_img_clock_face;
+extern const lv_image_dsc_t blobby_img_clock_wall;
+extern const lv_image_dsc_t blobby_img_clock_both;
+extern const lv_image_dsc_t blobby_img_toy_alt;
+extern const lv_image_dsc_t blobby_img_stool;
 extern const lv_image_dsc_t blobby_img_lamp_green;
 extern const lv_image_dsc_t blobby_img_lamp_yellow;
 extern const lv_image_dsc_t blobby_img_lamp_red;
@@ -29,7 +41,6 @@ extern const lv_image_dsc_t blobby_img_crate;
 extern const lv_image_dsc_t blobby_img_nest;
 extern const lv_image_dsc_t blobby_img_shell_l;
 extern const lv_image_dsc_t blobby_img_shell_r;
-extern const lv_image_dsc_t blobby_img_glove;
 extern const lv_image_dsc_t blobby_img_heart;
 extern const lv_image_dsc_t blobby_img_tub;
 extern const lv_image_dsc_t blobby_img_foam;
@@ -74,6 +85,11 @@ extern const lv_image_dsc_t blobby_icon_home;
 extern const lv_image_dsc_t blobby_icon_check;
 extern const lv_image_dsc_t blobby_icon_bug;
 extern const lv_image_dsc_t blobby_icon_git_merge;
+extern const lv_image_dsc_t blobby_icon_cookie;
+extern const lv_image_dsc_t blobby_icon_brush_cleaning;
+extern const lv_image_dsc_t blobby_icon_briefcase_medical;
+extern const lv_image_dsc_t blobby_icon_hard_hat;
+extern const lv_image_dsc_t blobby_icon_laptop_minimal;
 #define BLOBBY_CROP_WINDOW_X 8
 #define BLOBBY_CROP_WINDOW_Y 16
 #define BLOBBY_CROP_LAMP_X 144
@@ -82,6 +98,12 @@ extern const lv_image_dsc_t blobby_icon_git_merge;
 #define BLOBBY_CROP_BED_Y 220
 #define BLOBBY_CROP_RUG_X 48
 #define BLOBBY_CROP_RUG_Y 272
+#define BLOBBY_CROP_WALL_X 0
+#define BLOBBY_CROP_WALL_Y 0
+#define BLOBBY_CROP_FLOOR_X 0
+#define BLOBBY_CROP_FLOOR_Y 192
+#define BLOBBY_CROP_PLANT_X 0
+#define BLOBBY_CROP_PLANT_Y 160
 #define BLOBBY_CLOCK_X 112
 #define BLOBBY_CLOCK_Y 104
 #define BLOBBY_CLOCK_HAND 0x10c4

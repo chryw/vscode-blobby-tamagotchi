@@ -9,15 +9,19 @@
 #define BLOBBY_XP_PER_CRATE 5
 #define BLOBBY_XP_PER_LEVEL 10
 #define BLOBBY_FOODS 5
-#define BLOBBY_DECOR_SPOTS 2
-#define BLOBBY_DECOR_ITEMS 4
 
 typedef enum {
-    BLOBBY_CLEAN, BLOBBY_REST, BLOBBY_PLAY, BLOBBY_HEAL, BLOBBY_BATH, BLOBBY_WORK,
+    BLOBBY_CLEAN, BLOBBY_REST, BLOBBY_PLAY, BLOBBY_HEAL, BLOBBY_BATH,
     BLOBBY_PAT, BLOBBY_HUG, BLOBBY_SQUASH,
 } blobby_care_t;
 
-typedef enum { BLOBBY_BED, BLOBBY_RUG } blobby_spot_t;
+typedef enum {
+    BLOBBY_BED, BLOBBY_RUG, BLOBBY_CURTAIN, BLOBBY_WALL, BLOBBY_FLOOR,
+    BLOBBY_CLOCK, BLOBBY_PLANT, BLOBBY_TOY, BLOBBY_DECOR_SPOTS,
+} blobby_spot_t;
+typedef enum {
+    BLOBBY_DAWN, BLOBBY_MORNING, BLOBBY_AFTERNOON, BLOBBY_DUSK, BLOBBY_NIGHT, BLOBBY_SKY_COUNT,
+} blobby_sky_t;
 
 /* What the room art should show; zero means all needs are met. */
 enum {
@@ -34,7 +38,7 @@ typedef struct {
     uint16_t xp;
     uint16_t notes;
     uint8_t fuel, joy, energy, cache, tokens;
-    uint8_t brightness, timeout;
+    uint8_t brightness, timeout, volume;
     uint8_t hatched, sleeping;
     uint8_t outfit[BLOBBY_SLOTS];
     uint8_t crates;
@@ -49,7 +53,7 @@ bool blobby_valid(const blobby_pet_t *pet);
 bool blobby_glitchy(const blobby_pet_t *pet);
 unsigned blobby_needs(const blobby_pet_t *pet);
 void blobby_tick(blobby_pet_t *pet, unsigned hours);
-/* Applies a care action; returns false when it has no effect (full, asleep, too tired). */
+/* An accepted care action may be cosmetic; rejected actions leave the pet unchanged. */
 bool blobby_care(blobby_pet_t *pet, blobby_care_t action);
 bool blobby_feed(blobby_pet_t *pet, unsigned food);
 void blobby_read(blobby_pet_t *pet);
@@ -58,6 +62,9 @@ unsigned blobby_level(unsigned xp);
 const char *blobby_rank(unsigned xp);
 bool blobby_food_unlocked(const blobby_pet_t *pet, unsigned food);
 unsigned blobby_decor_level(blobby_spot_t spot, unsigned item);
+unsigned blobby_decor_count(blobby_spot_t spot);
+blobby_sky_t blobby_sky(int hour);
+void blobby_upgrade_settings(blobby_pet_t *pet);
 bool blobby_decor_unlocked(const blobby_pet_t *pet, blobby_spot_t spot, unsigned item);
 bool blobby_set_decor(blobby_pet_t *pet, blobby_spot_t spot, unsigned item);
 
@@ -76,7 +83,7 @@ typedef enum {
     BLOBBY_DEV_HATCH, BLOBBY_DEV_HEALTHY, BLOBBY_DEV_NO_TOKENS, BLOBBY_DEV_STALE,
     BLOBBY_DEV_LOW_VIBES, BLOBBY_DEV_LOW_UPTIME, BLOBBY_DEV_PECKISH,
     BLOBBY_DEV_CRATE_READY, BLOBBY_DEV_ALL_UNLOCKED, BLOBBY_DEV_STINKY, BLOBBY_DEV_MESSY,
-    BLOBBY_DEV_LEVEL_UP, BLOBBY_DEV_COUNT,
+    BLOBBY_DEV_LEVEL_UP, BLOBBY_DEV_FULL_ASLEEP, BLOBBY_DEV_DESK, BLOBBY_DEV_COUNT,
 } blobby_dev_t;
 
 blobby_pet_t blobby_dev_pet(blobby_dev_t scenario);

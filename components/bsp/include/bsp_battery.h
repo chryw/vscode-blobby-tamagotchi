@@ -16,5 +16,9 @@ esp_err_t bsp_battery_sleep(void);
 // 剩余电量百分比 0..100;读失败返回 -1。
 int bsp_battery_soc(void);
 
+// Display-ready SOC (0..100), or -1 if SOC or voltage is not usable.
+// Can be polled after a startup ESP_ERR_TIMEOUT without reinitializing.
+int bsp_battery_soc_checked(void);
+
 // 电池电压 mV;读失败返回 -1。
 int bsp_battery_mv(void);

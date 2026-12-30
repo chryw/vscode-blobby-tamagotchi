@@ -1,16 +1,23 @@
 # Blobby
 
-An English-language pixel pet for FoloToy AI Passport (Standard and Motion).
-Created by [@chryw](https://github.com/chryw).
-No network or account is required to hatch and care for Blobby.
+Hatch Blobby, the VS Code chat pet, and raise it in a cozy pixel room. Feed it
+tokens, give it baths, squash the bugs on its floor, and pat, hug, or play
+fetch with three buttons. There are no meters to watch: the room shows when
+Blobby is hungry, grubby, or glitchy. Watch it wander to the desk, read
+bite-size Field Notes about AI agents for XP and tokens, and open crates to fill a closet
+of 96 looks, moves, emotes, and gear. Blobby never dies; it just sulks a little.
+
+Created by [@chryw](https://github.com/chryw). English only, for FoloToy AI
+Passport (Standard and Motion). No network or account is required to hatch and
+care for Blobby.
 
 ## On the device
 
 Blobby starts as an egg. Tap **OK** five times to hatch it, or hold **OK** to
 read the manual while it's still in the shell.
 
-The home screen is just Blobby's room: no text, no meters. Blobby wanders the
-rug, and the room shows how it is doing.
+The home screen is just Blobby's room: no text, no meters. Blobby wanders
+between the rug, window, desk, bean bag, and toy. The room shows how it is doing.
 
 | Blobby needs | What you see |
 | --- | --- |
@@ -22,13 +29,13 @@ rug, and the room shows how it is doing.
 | Repair | Glitch bars and a red desk lamp |
 
 The desk lamp has one job: tell you how Blobby is doing. Green means all good.
-Yellow means something needs care. Red means Blobby is glitching. The wall clock shows the real local
-time, and the window turns to night between 19:00 and 07:00. A Wi-Fi icon
-appears at the top while Blobby is online.
+Yellow means something needs care. Red means Blobby is glitching. The window
+follows local time: dawn at 05:00, morning at 08:00, afternoon at noon, dusk at
+17:00, and night at 20:00. A Wi-Fi icon appears when Blobby is online.
 
 | Button | Tap | Double-tap | Hold |
 | --- | --- | --- | --- |
-| UP | Pat | Fetch the duck | Hug |
+| UP | Pat | Fetch the toy | Hug |
 | DOWN | Poke | Squash a bug | Lights off / on |
 | OK | Menu | Quick snack | Stats |
 
@@ -36,11 +43,11 @@ The **OK** menu is a carousel along the bottom. **UP / DOWN** choose, **OK**
 opens, and holding **OK** closes it. Blobby moves up so it stays visible.
 
 - **Feed** offers five snacks. Each costs tokens, and better snacks unlock at
-  higher levels.
+  higher levels. If Blobby is full, feeding gets a smile and costs nothing.
 - **Play**, **Bath**, **Clean**, and **Patch** each play their own scene in
-  the room.
+  the room. You can play and bathe at full stats, too. Starting care wakes
+  Blobby; just browsing menus or Settings leaves it asleep.
 - **Lights** puts Blobby to bed.
-- **Side gig** sends Blobby to the desk to earn tokens.
 - **Field Notes** has short readings, untimed quizzes, puzzles, and jokes.
   Complete a reading or puzzle to earn XP and tokens once, even if you skip
   the question. Jokes just have a punchline.
@@ -48,14 +55,15 @@ opens, and holding **OK** closes it. Blobby moves up so it stays visible.
   Move, Emote, or Gear item.
 - **Closet** mixes the four slots freely: 24 items each, with 3 unlocked from
   the start. Colors are Looks. Locked items show a silhouette.
-- **Room** changes the bed and rug. A new piece unlocks at each level from 2
-  to 7.
+- **Room** changes the bean bag, rug, curtains, wallpaper, floor, clock, plant,
+  and toy. New variants unlock as Blobby levels up.
 - **Stats** has three pages: meters and level, the Agent desk, and gestures.
 - **Help** has a four-page play guide and About. Before hatching, hold **OK**
   to open it. Yellow highlights mark buttons, menu items, and cues to look
   for in the room. Use **UP / DOWN** to read, and hold **OK** to go back.
-- **Settings** has brightness, screen-off timeout, the clock, Wi-Fi, sound,
-  and save export. **Sound** mutes the short menu and gameplay sounds.
+- **Settings** offers brightness (30/50/70/100%), screen-off (1/2/5 minutes
+  or Never) and volume (50/100%), alongside the clock, Wi-Fi and save export.
+  **Sound** mutes the short menu and activity sounds, including the little burp after a meal.
 
 ### Save and export
 
@@ -102,6 +110,23 @@ Wi-Fi is used for the clock and the local save download. The Agent desk does
 not yet sync live stats; online rewards and on-device pack updates are not part
 of this build.
 
+## Community listing
+
+The opening paragraph above is the listing description, and **Blobby** is the
+title. The [quick start](docs/development/release/blobby/how-to-play.en.txt)
+covers first-run controls. Blobby is listed on the China site (play 3829) and
+syncs to the Global site (play 425). Both use `standard` compatibility, since
+every action uses the three buttons; the game itself is English-only.
+
+The [cover](assets/images/blobby/listing/blobby-cover.png) shows Blobby at its
+desk. Four gallery images show care reactions, room cues and settings, the
+Closet, and Field Notes. They use current emulator captures in
+[`assets/images/blobby/listing/screens/`](assets/images/blobby/listing/screens/),
+without added captions. Regenerate them with
+`python tools/gen_blobby_listing.py`. The
+[build pipeline](docs/development/ci/CI-build-and-release.md#community-preview)
+packages the firmware, copy, and images together.
+
 ## Emulator Dev Mode
 
 Build a separate emulator image with ESP-IDF 5.5.3:
@@ -116,7 +141,8 @@ Run the [Passport simulator](https://github.com/VOID001/FoloToy-Passport-Simulat
 locally with `EMULATOR_ALLOW_LOCAL_FIRMWARE_UPLOAD=1`. Upload the Dev image,
 hatch Blobby, then open
 **Settings → Dev Mode**. Presets cover a fresh egg, each need, a ready crate,
-one XP from a level-up, and the fully unlocked Closet. **Advance 1 hour**
+one XP from a level-up, all unlocks, a sleeping Blobby with full care stats,
+and a desk visit. **Advance 1 hour**
 runs the normal care timer and moves the clock forward without replacing your
 test pet. The Dev image boots at 09:41 until Wi-Fi syncs the real time. Loading a preset replaces the entire test run, and
 restarting the emulator starts at the hatch screen.
@@ -126,10 +152,11 @@ simulator can show test state in the Debug inspector. The Dev image does not
 read or write pet saves; the regular firmware does not include this menu.
 Use the Dev image in the emulator, not as the device release image.
 
-For the automated Help, gameplay content, mute, and export navigation scenario,
+For the automated Help, settings, export, Field Notes, care, and room scenarios,
 run `node tests/blobby-simulator.cjs path/to/dev-full.bin` with the local
 simulator running. Set `PLAYWRIGHT_MODULE` to your installed Playwright module
-and optionally set `PASSPORT_SIM_URL` and `BLOBBY_SCREENSHOTS`.
+and optionally set `PASSPORT_SIM_URL` and `BLOBBY_SCREENSHOTS`. The scenario
+fails if visible text bounds intersect, and names the screen and labels involved.
 
 ## Work stats preview
 
@@ -182,7 +209,8 @@ python tools/gen_blobby_room.py --preview room.png    # review sheet
 ```
 
 UI icons are [Pixelarticons](https://github.com/halfmage/pixelarticons)
-([MIT](assets/icons/LICENSE)). Text uses
+([MIT](assets/icons/LICENSE)) and [Lucide](https://lucide.dev/)
+([license](assets/icons/LICENSE-lucide)). Text uses
 [VT323](https://github.com/phoikoi/VT323) ([OFL](assets/fonts/OFL.txt)),
 converted with `npx lv_font_conv@1.5.3` into `main/blobby_font_{16,20,32}.c`
 (ASCII only).
@@ -198,7 +226,8 @@ rejects unknown prop names and changed dimensions, so game layouts stay intact.
 ## Build
 
 Activate ESP-IDF 5.5.3 and run `./tools/validate.sh`. The verified merged
-image is `build/FoloToy-AI-Passport-full.bin`. For a full install it is written
+image is `build/blobby-full.bin` (an identical copy of the tooling's
+`build/FoloToy-AI-Passport-full.bin`). For a full install it is written
 at `0x0`; this can reset stored data. See the upstream
 [flashing policy](docs/development/engineering/firmware-layout.md#flashing-and-stored-data).
 

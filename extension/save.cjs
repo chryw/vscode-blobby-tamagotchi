@@ -19,8 +19,9 @@ function validateSave(bytes) {
         if (typeof data.pet[key] !== 'boolean') throw new Error(`Invalid save field: ${key}.`);
         pet[key] = data.pet[key];
     }
-    for (const [key, length, max] of [['outfit', 4, 23], ['decor', 2, 3]]) {
+    for (const [key, length, max] of [['outfit', 4, 23], ['decor', 2, 3], ['roomDecor', 6, 1]]) {
         const values = data.pet[key];
+        if (key === 'roomDecor' && values === undefined) continue;
         if (!Array.isArray(values) || values.length !== length ||
             values.some(n => !Number.isInteger(n) || n < 0 || n > max)) {
             throw new Error(`Invalid save field: ${key}.`);

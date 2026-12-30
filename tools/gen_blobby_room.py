@@ -21,7 +21,7 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICON_DIR = os.path.join(ROOT, "assets", "icons")
@@ -45,7 +45,7 @@ P = {k: hexc(v) for k, v in dict(
     duck=0xffd23f, duck_lo=0xe0a800, beak=0xff8c1a, tub=0xf2f5f8, tub_lo=0xb9c3cd, foot=0xc9a227,
     crate=0xb07a45, crate_lo=0x7a5230, crate_hi=0xd09a5f, chute=0xf14c4c, chute2=0xffffff,
     egg=0xf4efe2, egg_lo=0xd6cdb5, egg_hi=0xffffff, spot=0x2a9df4, crack=0x4a3b2a,
-    glove=0xffffff, glove_lo=0xc9d3de, cookie=0xd4974e, chip_dot=0x6b3f1d, cookie_hi=0xe9b874,
+    cookie=0xd4974e, chip_dot=0x6b3f1d, cookie_hi=0xe9b874,
     pizza=0xffcf4a, crust=0xd28a3c, pep=0xd9412b, cpu=0x2f3846, pin=0xc0c8d0,
     bot=0x3a3f47, bot_hi=0x5a616c, led=0x3ac7ff, bubble=0x9cdcfe,
     lamp_g=0x3fb950, lamp_r=0xf85149, lamp_y=0xd29922, nest=0xb0804a, nest_lo=0x825c34,
@@ -120,14 +120,21 @@ MONITOR = (42, 31, 12, 8)  # screen cells
 LAMP = (38, 39)            # 4 x 4 cells
 BOWL_COINS = [(6, 70), (8, 69), (10, 70), (7, 71), (9, 71)]
 MESS = [(28, 63), (47, 64), (20, 77), (34, 76), (52, 76)]
-CROPS = dict(window=(2, 4, 22, 22), lamp=(36, 37, 8, 8), bed=(0, 55, 18, 10), rug=(12, 68, 36, 8))
+CROPS = dict(window=(2, 4, 22, 22), lamp=(36, 37, 8, 8), bed=(0, 55, 18, 10), rug=(12, 68, 36, 8),
+             wall=(0, 0, 60, 34), floor=(0, 48, 60, 32), plant=(0, 40, 7, 13))
+
+SKIES = {
+    "dawn": ramp(0x4f547d, 0x7c638d, 0xbf7c91, 0xebac8b),
+    "afternoon": ramp(0x3577a9, 0x4d95c4, 0x6cb2d5, 0x89c2de),
+    "dusk": ramp(0x403b70, 0x77556f, 0xc36a64, 0xf5a356),
+}
 MONITOR_DEPTH = 0.3
 CLOCK_DEPTH = 0.38
 
 
-def room(night=False, lamp=None, bed=0, rug=0):
+def room(night=False, lamp=None, bed=0, rug=0, **colors):
     c = Canvas(fill=FOG + (255,))
-    wl = R["wall"]
+    wl = colors.get("wall", R["wall"])
     gradient_rows(c, 0, 34, [wl[3], wl[2], wl[1]])
     for y in range(2, 34, 4):
         for x in range((y // 4) % 2 * 2, 60, 4):
@@ -139,7 +146,7 @@ def room(night=False, lamp=None, bed=0, rug=0):
         c.r(x, 36, 6, 1, R["panel"][0])
     c.depth = 0.38
     fr = R["frame"]
-    skyc = R["sky_night"] if night else R["sky_day"]
+    skyc = R["sky_night"] if night else colors.get("sky_day", R["sky_day"])
     c.r(4, 6, 18, 18, fr[2])
     c.r(4, 6, 18, 1, fr[0])
     c.r(4, 6, 1, 18, fr[1])
@@ -157,7 +164,7 @@ def room(night=False, lamp=None, bed=0, rug=0):
     c.r(5, 14, 16, 1, fr[1])
     c.r(3, 24, 20, 1, fr[0])
     c.r(3, 25, 20, 1, fr[3])
-    cu = R["curtain"]
+    cu = colors.get("curtain", R["curtain"])
     for x0, folds in ((2, (0, 1, 2, 1)), (20, (1, 2, 1, 3))):
         for i, k in enumerate(folds):
             c.r(x0 + i, 5, 1, 21, cu[k])
@@ -176,7 +183,7 @@ def room(night=False, lamp=None, bed=0, rug=0):
     c.spr(["gggG", ".gG.", ".gG.", "BBBB"], {"g": "gold", "G": "gold_lo", "B": w[3]}, 34 * S, 17 * S)
     # clock face; the firmware draws the hands from the real time
     c.spr(["..ffff..", ".fwwwwF.", "fwwwwwwF", "fwwwwwwF", "fwwwwwwF", "fwwwwwwF", ".FwwwwF.", "..FFFF.."],
-          {"f": fr[0], "F": fr[2], "w": (214, 222, 232)}, CLOCK[0] * S, CLOCK[1] * S)
+          {"f": colors.get("clock", fr[0]), "F": fr[2], "w": (214, 222, 232)}, CLOCK[0] * S, CLOCK[1] * S)
     ck = R["cork"]
     c.r(41, 6, 16, 12, w[3])
     c.r(41, 6, 16, 1, w[1])
@@ -189,18 +196,19 @@ def room(night=False, lamp=None, bed=0, rug=0):
     c.depth = 0.3
     c.r(0, 46, 60, 1, fr[1])
     c.r(0, 47, 60, 1, fr[3])
+    floor = colors.get("floor", w)
     for row, y in enumerate(range(48, 80, 4)):
         c.depth = max(0.0, 0.42 - row * 0.06)
         rnd = random.Random(row * 7)
         off = 7 if row % 2 else 0
         for x in range(off - 14, 60, 14):
-            tone = w[1 + rnd.randrange(3)]
+            tone = floor[1 + rnd.randrange(3)]
             x0, span = max(0, x), min(14, 60 - x) if x >= 0 else 14 + x
             c.r(x0, y, span, 4, tone)
-            c.r(x0, y, span, 1, w[0] if tone == w[1] else w[1])
+            c.r(x0, y, span, 1, floor[0] if tone == floor[1] else floor[1])
             if x >= 0:
-                c.r(x, y, 1, 4, w[4])
-        c.r(0, y + 3, 60, 1, w[4])
+                c.r(x, y, 1, 4, floor[4])
+        c.r(0, y + 3, 60, 1, floor[4])
     c.depth = 0.0
     sh = Image.new("RGBA", (W, H))
     sd = ImageDraw.Draw(sh)
@@ -229,7 +237,7 @@ def room(night=False, lamp=None, bed=0, rug=0):
     c.r(58, 39, 1, 4, (160, 170, 182))
     c.r(56, 39, 3, 1, "coffee")
     c.depth = 0.16
-    lf, pt = R["leaf"], R["pot"]
+    lf, pt = colors.get("leaf", R["leaf"]), colors.get("pot", R["pot"])
     c.spr(["..b.c..", ".abcbc.", "cabacbd", "bcbcadc", ".dcbcd.", "..dcd.."],
           {"a": lf[0], "b": lf[1], "c": lf[2], "d": lf[3]}, 0, 40 * S)
     c.r(1, 46, 5, 1, pt[0])
@@ -303,7 +311,6 @@ PROPS = {
     "nest": sprite(["..nnnnnnnnnn..", ".nNnnNnnNnnNn.", "nnNNnnNNnnNNnn", ".nnnnnnnnnnnn."], {"n": "nest", "N": "nest_lo"}),
     "shell_l": sprite([".e.e", "eeee", "eeE."], {"e": "egg", "E": "egg_lo"}),
     "shell_r": sprite(["e.e.e.e.", "eeeeeeee", ".EeeeeE.", "..EEEE.."], {"e": "egg", "E": "egg_lo"}),
-    "glove": sprite([".w.w.w.", ".w.w.w.", "wwwwwww", "wwwwwwg", ".wwwwg.", "..wwg.."], {"w": "glove", "g": "glove_lo"}),
     "heart": sprite(["rr.rr", "rwrrr", "rrrrr", ".rrr.", "..r.."], {"r": (237, 28, 36), "w": "white"}, s=2),
     "tub": sprite(["tttttttttttttttt", "TtttttttttttttTT", ".tttttttttttttT.", ".TtttttttttttTT.", "..TTTTTTTTTTTT..",
                    "..f..........f.."], {"t": "tub", "T": "tub_lo", "f": "foot"}),
@@ -411,7 +418,8 @@ class Emitter:
 ICONS = ["cake", "gamepad", "waves", "brush", "potion", "lightbulb", "briefcase", "book-open", "gift", "shirt",
          "sofa", "chart-bar-big", "sliders", "colors-swatch", "human-arms-up", "smile", "crown", "bell-ring",
          "battery-full", "battery-medium", "battery-low", "wifi", "lock", "chevron-up", "chevron-down", "heart",
-         "zap", "coins", "home", "check", "bug", "git-merge"]
+         "zap", "coins", "home", "check", "bug", "git-merge",
+         "cookie", "brush-cleaning", "briefcase-medical", "hard-hat", "laptop-minimal"]
 
 
 def crop(im, key):
@@ -442,6 +450,30 @@ def main():
     base = room()
     e.rgb565("blobby_img_room", base)
     e.rgb565("blobby_img_window_night", crop(room(night=True), "window"))
+    for phase, sky in SKIES.items():
+        e.rgb565("blobby_img_window_" + phase, crop(room(sky_day=sky), "window"))
+    variants = {
+        "curtain": ("window", dict(curtain=ramp(0x456f69, 0x579585, 0x83ad93, 0x355d5b))),
+        "wall": ("wall", dict(wall=ramp(0x2f4546, 0x293f45, 0x22343d, 0x182732))),
+        "floor": ("floor", dict(floor=ramp(0x977965, 0x785c51, 0x674f48, 0x533f40, 0x382e34))),
+        "plant": ("plant", dict(leaf=ramp(0xb7d18a, 0x91ba79, 0x649668, 0x4c715a),
+                                pot=ramp(0xc19b7c, 0xaf8a72, 0x835e55, 0x544452))),
+    }
+    for name, (key, colors) in variants.items():
+        overlay = crop(room(**colors), key)
+        red, green, blue = ImageChops.difference(overlay.convert("RGB"), crop(base, key).convert("RGB")).split()
+        overlay.putalpha(ImageChops.lighter(red, ImageChops.lighter(green, blue)).point(lambda p: 255 if p else 0))
+        e.rgb565a8("blobby_img_" + name + "_alt", overlay)
+    cx, cy = CLOCK
+    for label, colors in (("face", dict(clock=hexc(0x7dbaa9))),
+                          ("wall", variants["wall"][1]),
+                          ("both", dict(variants["wall"][1], clock=hexc(0x7dbaa9)))):
+        e.rgb565("blobby_img_clock_" + label, room(**colors).crop((cx*S, cy*S, (cx+8)*S, (cy+8)*S)))
+    e.rgb565a8("blobby_img_toy_alt", sprite(["..ll..", ".llll.", "lHlLLL", "lLLLLL", ".LLLL.", "..LL.."],
+                                           {"H": hexc(0xe4c6ff), "l": hexc(0xb48adc), "L": hexc(0x8358ac)}, s=3))
+    e.rgb565a8("blobby_img_stool", sprite(["bbbbbbbbbbbb", "lbbbbbbbbbbl", ".d........d.", ".d........d.",
+                                          ".d........d."],
+                                         {"b": hexc(0x8d665a), "l": hexc(0xa17b6e), "d": hexc(0x523d3a)}, s=3))
     for i, lamp in enumerate(("green", "yellow", "red")):
         e.rgb565(f"blobby_img_lamp_{lamp}", crop(room(lamp=lamp), "lamp"))
     for i in range(len(BEDS)):

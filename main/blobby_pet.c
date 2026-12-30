@@ -30,7 +30,7 @@ blobby_pet_t blobby_new_pet(void)
 {
     return (blobby_pet_t){
         .fuel = 80, .joy = 70, .energy = 85, .tokens = 5, .hygiene = 90,
-        .brightness = 70, .timeout = 3,
+        .brightness = 70, .timeout = 2, .volume = 50,
     };
 }
 
@@ -55,6 +55,7 @@ blobby_pet_t blobby_dev_pet(blobby_dev_t scenario)
     case BLOBBY_DEV_STINKY: pet.hygiene = 15; break;
     case BLOBBY_DEV_MESSY: pet.cache = 70; break;
     case BLOBBY_DEV_LEVEL_UP: pet.xp = BLOBBY_XP_PER_LEVEL - 1; pet.crates = 1; pet.fuel = 40; break;
+    case BLOBBY_DEV_FULL_ASLEEP: pet.fuel = pet.joy = pet.hygiene = 100; pet.sleeping = true; break;
     default: break;
     }
     return pet;
@@ -79,13 +80,35 @@ bool blobby_food_unlocked(const blobby_pet_t *pet, unsigned food)
 
 unsigned blobby_decor_level(blobby_spot_t spot, unsigned item)
 {
-    /* Beds unlock at levels 2, 4, 6 and rugs at 3, 5, 7, so every early level brings something. */
-    return item ? 2 * item + (spot == BLOBBY_RUG) : 1;
+    if (!item) return 1;
+    if (spot <= BLOBBY_RUG) return 2 * item + (spot == BLOBBY_RUG);
+    return 3 + spot - BLOBBY_CURTAIN;
+}
+
+unsigned blobby_decor_count(blobby_spot_t spot)
+{
+    return spot >= BLOBBY_DECOR_SPOTS ? 0 : spot <= BLOBBY_RUG ? 4 : 2;
+}
+
+blobby_sky_t blobby_sky(int hour)
+{
+    if (hour < 0 || hour >= 24) return BLOBBY_MORNING;
+    if (hour < 5 || hour >= 20) return BLOBBY_NIGHT;
+    if (hour < 8) return BLOBBY_DAWN;
+    if (hour < 12) return BLOBBY_MORNING;
+    return hour < 17 ? BLOBBY_AFTERNOON : BLOBBY_DUSK;
+}
+
+void blobby_upgrade_settings(blobby_pet_t *pet)
+{
+    if (pet->brightness == 40) pet->brightness = 50;
+    if (pet->timeout == 3) pet->timeout = 2;
+    pet->volume = 50;
 }
 
 bool blobby_decor_unlocked(const blobby_pet_t *pet, blobby_spot_t spot, unsigned item)
 {
-    return spot < BLOBBY_DECOR_SPOTS && item < BLOBBY_DECOR_ITEMS &&
+    return item < blobby_decor_count(spot) &&
            blobby_level(pet->xp) >= blobby_decor_level(spot, item);
 }
 
@@ -115,8 +138,9 @@ bool blobby_valid(const blobby_pet_t *pet)
         if (!blobby_decor_unlocked(pet, (blobby_spot_t)spot, pet->decor[spot])) return false;
     return pet->fuel <= 100 && pet->joy <= 100 && pet->energy <= 100 && pet->hygiene <= 100 &&
            pet->cache <= 100 && pet->tokens <= 99 && pet->hatched <= 1 && pet->sleeping <= 1 &&
-           (pet->brightness == 40 || pet->brightness == 70 || pet->brightness == 100) &&
-           (pet->timeout == 0 || pet->timeout == 2 || pet->timeout == 3 || pet->timeout == 5);
+           (pet->brightness == 30 || pet->brightness == 50 || pet->brightness == 70 || pet->brightness == 100) &&
+           (pet->timeout == 0 || pet->timeout == 1 || pet->timeout == 2 || pet->timeout == 5) &&
+           (pet->volume == 50 || pet->volume == 100);
 }
 
 bool blobby_glitchy(const blobby_pet_t *pet)
@@ -145,15 +169,21 @@ void blobby_tick(blobby_pet_t *pet, unsigned hours)
 
 bool blobby_feed(blobby_pet_t *pet, unsigned food)
 {
-    if (pet->sleeping || !blobby_food_unlocked(pet, food) || pet->fuel == 100) return false;
+    if (!blobby_food_unlocked(pet, food)) return false;
     const blobby_food_t *f = &blobby_foods[food];
+    if (pet->fuel == 100) {
+        pet->sleeping = false;
+        return true;
+    }
     if (pet->tokens < f->cost) {
         /* Never strand an offline pet: an empty wallet still finds a few crumbs. */
         if (food) return false;
+        pet->sleeping = false;
         pet->fuel = (uint8_t)limit(pet->fuel + 15, 100);
         return true;
     }
     pet->tokens -= f->cost;
+    pet->sleeping = false;
     pet->fuel = (uint8_t)limit(pet->fuel + f->fuel, 100);
     pet->joy = (uint8_t)limit(pet->joy + f->joy, 100);
     pet->energy = (uint8_t)limit(pet->energy + f->energy, 100);
@@ -163,7 +193,6 @@ bool blobby_feed(blobby_pet_t *pet, unsigned food)
 
 bool blobby_care(blobby_pet_t *pet, blobby_care_t action)
 {
-    if (pet->sleeping && action != BLOBBY_REST && action != BLOBBY_CLEAN && action != BLOBBY_SQUASH) return false;
     switch (action) {
     case BLOBBY_CLEAN:
         if (pet->cache == 0) return false;
@@ -178,7 +207,11 @@ bool blobby_care(blobby_pet_t *pet, blobby_care_t action)
         pet->energy = 100;
         return true;
     case BLOBBY_PLAY:
-        if (pet->joy == 100 || pet->energy < 10) return false;
+        if (pet->joy == 100) {
+            pet->sleeping = false;
+            return true;
+        }
+        if (pet->energy < 10) return false;
         pet->joy = (uint8_t)limit(pet->joy + 15, 100);
         pet->energy = (uint8_t)drain(pet->energy, 5);
         break;
@@ -188,19 +221,18 @@ bool blobby_care(blobby_pet_t *pet, blobby_care_t action)
         pet->cache = 0;
         break;
     case BLOBBY_BATH:
-        if (pet->hygiene >= 90) return false;
+        if (pet->hygiene == 100) {
+            pet->sleeping = false;
+            return true;
+        }
         pet->hygiene = 100;
         pet->joy = (uint8_t)limit(pet->joy + 5, 100);
         break;
-    case BLOBBY_WORK:
-        if (pet->energy < 20) return false;
-        pet->energy = (uint8_t)drain(pet->energy, 15);
-        pet->fuel = (uint8_t)drain(pet->fuel, 5);
-        pet->tokens = (uint8_t)limit(pet->tokens + 2U, 99);
-        break;
     /* Gestures are quick affection, not a grind: no XP. */
-    case BLOBBY_PAT: pet->joy = (uint8_t)limit(pet->joy + 1, 100); return true;
-    case BLOBBY_HUG: pet->joy = (uint8_t)limit(pet->joy + 2, 100); return true;
+    case BLOBBY_PAT: case BLOBBY_HUG:
+        pet->joy = (uint8_t)limit(pet->joy + (action == BLOBBY_PAT ? 1 : 2), 100);
+        pet->sleeping = false;
+        return true;
     case BLOBBY_SQUASH:
         if (pet->cache < 20) return false;
         pet->cache -= 20;
@@ -208,6 +240,7 @@ bool blobby_care(blobby_pet_t *pet, blobby_care_t action)
     default:
         return false;
     }
+    pet->sleeping = false;
     gain_xp(pet, 1);
     return true;
 }

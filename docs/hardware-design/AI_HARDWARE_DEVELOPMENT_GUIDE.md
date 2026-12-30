@@ -256,11 +256,11 @@ circuit, current, voltage limits, pin map, Flash partitions, or NVS format.
 
 Initialization reads VERSION and checks the profile update flag plus all 80 profile bytes. When needed, it puts the gauge to sleep, writes and verifies the configured profile, sets the update flag, restarts the gauge with the required `0x30` to `0x00` sequence, and waits up to five seconds for a valid SOC (both SOC and voltage must be plausible; the zero pair read inside the post-restart recompute window does not pass). A timeout degrades softly: the handle is kept, runtime reads keep returning the gauge's live values, and a retry re-runs only the wait. A matching profile is reused without rewriting. The ready log reports observed SOC and voltage (`-1` means an unavailable read). Replacing the cell requires a matching vendor-generated profile and renewed charge/discharge validation.
 
-The readiness check accepts SOC in the range 0..100; it does not wait for a
-nonzero voltage measurement. A successful initialization therefore does not
-guarantee that the first SOC/voltage snapshot has settled after a profile update.
-Recheck subsequent readings rather than treating an initial zero as calibration
-evidence.
+The readiness check accepts SOC in the range 0..100 only when the voltage is
+at least 2500 mV. For a battery indicator, poll `bsp_battery_soc_checked()`
+with the same validity check, including after a startup timeout. Hide the
+indicator until the first usable sample and keep the last usable reading
+through transient failures. A valid 0% is still a low-battery reading.
 
 On an upgrade, check the first boot's profile-write and ready logs, then reboot
 and confirm the matching-profile path and plausible SOC/mV. A successful write,

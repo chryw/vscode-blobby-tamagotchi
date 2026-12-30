@@ -16,6 +16,13 @@ test('only recognized progress fields survive export validation', () => {
     assert.throws(() => validateSave(bytes({ ...data, version: 9 })), /version/);
 });
 
+test('preserves new room choices while rejecting unknown variants', () => {
+    const updated = { ...data, pet: { ...data.pet, roomDecor: [1, 0, 1, 1, 0, 1] } };
+    assert.deepEqual(validateSave(bytes(updated)), updated);
+    updated.pet.roomDecor[5] = 2;
+    assert.throws(() => validateSave(bytes(updated)), /roomDecor/);
+});
+
 test('creates an unlisted gist with just the save and surfaces GitHub write failures', async () => {
     const url = await createGist(data, 'test', async (endpoint, request) => {
         assert.equal(endpoint, 'https://api.github.com/gists');

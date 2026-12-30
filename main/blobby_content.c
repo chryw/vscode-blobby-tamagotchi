@@ -19,17 +19,18 @@ const blobby_help_page_t blobby_help[BLOBBY_HELP_PAGES] = {
       EMPHASIS("Clean") "'s department. The bugs have excellent job security.\n\n"
       "A red desk lamp means the code needs " EMPHASIS("Patch") ". Hold OK for the full readout in Stats." },
     { "Play & rest", "UP is the friendly side: pat with a tap, play fetch with two, or give a hug by holding it.\n\n"
-      "DOWN handles mischief: poke once, squash a bug with two taps, or hold to tuck Blobby in or wake them." },
-    { "Earn & unlock", "Short on tokens? A " EMPHASIS("Side gig") " earns two per shift. The duck is off the clock.\n\n"
-      "Read a " EMPHASIS("Field Note") " for XP and tokens. The Quick Check is optional; no pop-quiz panic.\n\n"
+      "DOWN handles mischief: poke once, squash a bug with two taps, or hold to tuck Blobby in or wake them.\n\n"
+      "Care wakes a sleeping Blobby. Looking through Settings won't disturb the nap." },
+    { "Earn & unlock", "Read a " EMPHASIS("Field Note") " for XP and tokens. The Quick Check is optional; no pop-quiz panic.\n\n"
+      "Blobby visits the desk on their own. Apparently, the duck doesn't have office hours.\n\n"
       "Every 5 XP earns a crate while prizes remain. Open it in " EMPHASIS("Drops")
       ", then try your new look in " EMPHASIS("Closet") "." },
 };
 
 const char blobby_about[] =
     "Meet Blobby, VS Code's chat companion in pocket-pet form. Hatch, help, and furnish a room with questionable office hours.\n\n"
-    "The wall clock follows local time. At 19:00, the moon takes over the night shift.\n\n"
-    "Created by @chryw\nPet: VS Code\nIcons: Pixelarticons\nFont: VT323";
+    "The window follows local time from dawn to night. Blobby keeps their own hours.\n\n"
+    "Created by @chryw\nPet: VS Code\nIcons: Pixelarticons, Lucide\nFont: VT323";
 
 static const char *str(const cJSON *obj, const char *key)
 {

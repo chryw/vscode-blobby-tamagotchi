@@ -29,7 +29,9 @@ LV_FONT_DECLARE(blobby_font_20);
 LV_FONT_DECLARE(blobby_font_32);
 
 #define MINUTE_US (60LL * 1000 * 1000)
-#define SAVE_VERSION 3
+#define BATTERY_REFRESH_US (30LL * 1000 * 1000)
+#define BATTERY_RETRY_US (5LL * 1000 * 1000)
+#define SAVE_VERSION 4
 #define TICK_MS 80
 #define FLOOR 288      /* Blobby's feet on the rug */
 #define MENU_FLOOR 248 /* Blobby steps up so the bottom panel never hides it */
@@ -47,11 +49,11 @@ typedef enum {
 typedef enum { PANEL_NONE, PANEL_MENU, PANEL_FOOD } panel_t;
 typedef enum {
     ACT_NONE, ACT_WARM, ACT_HATCH, ACT_PAT, ACT_HUG, ACT_POKE, ACT_FETCH, ACT_SQUASH, ACT_EAT, ACT_BATH,
-    ACT_CLEAN, ACT_PATCH, ACT_WORK, ACT_DROP, ACT_LEVEL, ACT_REFUSE, ACT_COUNT,
+    ACT_CLEAN, ACT_PATCH, ACT_SMILE, ACT_DROP, ACT_LEVEL, ACT_REFUSE, ACT_COUNT,
 } act_t;
 /* Official move and emote indices used by activities. */
 enum { M_STANDBY = 0, M_CLAP = 2, M_VIBE = 3, M_APPROVE = 5, M_JUMP = 7, M_FLATTEN = 8, M_COLD_START = 9,
-       M_UPVOTED = 10, M_DEAL = 11, M_NO_COMMENT = 13, M_VERBOSE = 18 };
+       M_DEAL = 11, M_NO_COMMENT = 13, M_VERBOSE = 18 };
 enum { E_CONTENT = 1, E_HAPPY = 2, E_SHOOK = 7, E_DETERMINED = 15, E_GASP = 18 };
 enum { WARMTH_TO_HATCH = 5, FX_MAX = 32 };
 
@@ -69,6 +71,15 @@ typedef struct {
     uint8_t outfit[BLOBBY_SLOTS];
     uint8_t crates;
 } pet_v2_t;
+typedef struct {
+    uint8_t version;
+    struct {
+        pet_v2_t base;
+        uint8_t hygiene, decor[2];
+    } pet;
+    uint8_t last_note, last_choice;
+    int64_t clock;
+} save_v3_t;
 typedef struct {
     uint8_t version;
     pet_v2_t pet;
@@ -89,12 +100,12 @@ typedef struct {
 static const uint16_t act_ms[ACT_COUNT] = {
     [ACT_WARM] = 600, [ACT_HATCH] = 2400, [ACT_PAT] = 2000, [ACT_HUG] = 1600, [ACT_POKE] = 900,
     [ACT_FETCH] = 2800, [ACT_SQUASH] = 1000, [ACT_EAT] = 2800, [ACT_BATH] = 3200, [ACT_CLEAN] = 3600,
-    [ACT_PATCH] = 2000, [ACT_WORK] = 6000, [ACT_DROP] = 4200, [ACT_LEVEL] = 2800, [ACT_REFUSE] = 1200,
+    [ACT_PATCH] = 2000, [ACT_SMILE] = 900, [ACT_DROP] = 4200, [ACT_LEVEL] = 2800, [ACT_REFUSE] = 1200,
 };
 #ifdef CONFIG_BLOBBY_DEV_MODE
 static const char *const act_names[ACT_COUNT] = {
     "none", "warm", "hatch", "pat", "hug", "poke", "fetch", "squash", "eat", "bath",
-    "clean", "patch", "work", "drop", "level", "refuse",
+    "clean", "patch", "smile", "drop", "level", "refuse",
 };
 #endif
 
@@ -125,6 +136,8 @@ static int64_t last_tick;
 /* Activity in progress: started on a key, animated by update(), cleaned up by finish(). */
 static act_t activity;
 static int64_t act_start, act_end;
+static bool burped;
+enum { MEAL_BURP_MS = 1700 };
 static unsigned act_arg;
 static bool level_pending;
 static char act_title[32], act_line[40];
@@ -135,7 +148,13 @@ static blobby_outfit_t drawn;
 static unsigned drawn_flags, drawn_frame = UINT32_MAX, frame;
 static bool blinking;
 static int64_t next_frame_at, next_blink_at;
-static int pet_x = 120, target_x = 120;
+typedef enum { VISIT_RUG, VISIT_WINDOW, VISIT_DESK, VISIT_BAG, VISIT_TOY, VISIT_COUNT } visit_t;
+static const struct { int x, y; } visits[] = {
+    [VISIT_RUG] = {128, FLOOR}, [VISIT_WINDOW] = {57, 220}, [VISIT_DESK] = {191, 208},
+    [VISIT_BAG] = {38, 244}, [VISIT_TOY] = {83, 260},
+};
+static int pet_x = 128, pet_y = FLOOR;
+static visit_t visit;
 static bool facing_left;
 static int64_t pause_until;
 
@@ -153,13 +172,13 @@ static const lv_image_dsc_t *const slot_icons[] = {
     &blobby_icon_colors_swatch, &blobby_icon_human_arms_up, &blobby_icon_smile, &blobby_icon_crown,
 };
 typedef enum {
-    MENU_FEED, MENU_PLAY, MENU_BATH, MENU_CLEAN, MENU_PATCH, MENU_LIGHTS, MENU_WORK, MENU_LEARN,
+    MENU_FEED, MENU_PLAY, MENU_BATH, MENU_CLEAN, MENU_PATCH, MENU_LIGHTS, MENU_LEARN,
     MENU_DROPS, MENU_CLOSET, MENU_ROOM, MENU_STATS, MENU_SETTINGS, MENU_HELP, MENU_COUNT,
 } menu_t;
 static const struct { const lv_image_dsc_t *icon; const char *name; } menu_items[MENU_COUNT] = {
-    { &blobby_icon_cake, "Feed" }, { &blobby_icon_gamepad, "Play" }, { &blobby_icon_waves, "Bath" },
-    { &blobby_icon_brush, "Clean" }, { &blobby_icon_potion, "Patch" }, { &blobby_icon_lightbulb, "Lights" },
-    { &blobby_icon_briefcase, "Side gig" }, { &blobby_icon_book_open, "Field Notes" }, { &blobby_icon_gift, "Drops" },
+    { &blobby_icon_cookie, "Feed" }, { &blobby_icon_gamepad, "Play" }, { &blobby_icon_waves, "Bath" },
+    { &blobby_icon_brush_cleaning, "Clean" }, { &blobby_icon_briefcase_medical, "Patch" }, { &blobby_icon_lightbulb, "Lights" },
+    { &blobby_icon_hard_hat, "Field Notes" }, { &blobby_icon_gift, "Drops" },
     { &blobby_icon_shirt, "Closet" }, { &blobby_icon_sofa, "Room" }, { &blobby_icon_chart_bar_big, "Stats" },
     { &blobby_icon_sliders, "Settings" }, { &blobby_icon_book_open, "Help" },
 };
@@ -187,8 +206,18 @@ static void save(void)
 static bool migrate(const void *blob, size_t size)
 {
     pet_v2_t p;
+    uint8_t hygiene = 90, decor[2] = { 0 };
+    int64_t clock = 0;
     uint8_t last_note, last_choice;
-    if (size == sizeof(save_v2_t) && ((const save_v2_t *)blob)->version == 2) {
+    if (size == sizeof(save_v3_t) && ((const save_v3_t *)blob)->version == 3) {
+        const save_v3_t *old = blob;
+        p = old->pet.base;
+        hygiene = old->pet.hygiene;
+        memcpy(decor, old->pet.decor, sizeof(decor));
+        last_note = old->last_note;
+        last_choice = old->last_choice;
+        clock = old->clock;
+    } else if (size == sizeof(save_v2_t) && ((const save_v2_t *)blob)->version == 2) {
         const save_v2_t *old = blob;
         p = old->pet;
         last_note = old->last_note;
@@ -208,13 +237,15 @@ static bool migrate(const void *blob, size_t size)
     } else {
         return false;
     }
-    state = (save_t){ .version = SAVE_VERSION, .last_note = last_note, .last_choice = last_choice };
+    state = (save_t){ .version = SAVE_VERSION, .last_note = last_note, .last_choice = last_choice, .clock = clock };
     state.pet = (blobby_pet_t){
         .xp = p.xp, .notes = p.notes, .fuel = p.fuel, .joy = p.joy, .energy = p.energy, .cache = p.cache,
         .tokens = p.tokens, .brightness = p.brightness, .timeout = p.timeout, .hatched = p.hatched,
-        .sleeping = p.sleeping, .crates = p.crates, .hygiene = 90,
+        .sleeping = p.sleeping, .crates = p.crates, .hygiene = hygiene,
     };
     memcpy(state.pet.outfit, p.outfit, sizeof(p.outfit));
+    memcpy(state.pet.decor, decor, sizeof(decor));
+    blobby_upgrade_settings(&state.pet);
     return true;
 }
 #endif
@@ -229,7 +260,7 @@ static void load(void)
         err = nvs_get_u8(storage, "muted", &value);
         if (err == ESP_OK) muted = value != 0;
         else if (err != ESP_ERR_NVS_NOT_FOUND) ESP_LOGW(TAG, "Cannot read sound setting: %s", esp_err_to_name(err));
-        union { save_t now; save_v2_t v2; save_v1_t v1; } blob;
+        union { save_t now; save_v3_t v3; save_v2_t v2; save_v1_t v1; } blob;
         size_t size = sizeof(blob);
         err = nvs_get_blob(storage, "pet", &blob, &size);
         bool ok = false, migrated = false;
@@ -418,17 +449,48 @@ static int hour_now(void)
     return tm.tm_hour;
 }
 
-static bool night(void)
+static blobby_sky_t sky_now(void)
 {
-    const int h = hour_now();
-    return h < 7 || h >= 19;
+    return blobby_sky(clock_known() ? hour_now() : -1);
+}
+
+static unsigned decor_choice(blobby_spot_t category)
+{
+    return screen == DECOR && spot == (unsigned)category ? selected : state.pet.decor[category];
+}
+
+static const char *decor_name(blobby_spot_t category, unsigned item)
+{
+    static const char *const variants[][2] = {
+        [BLOBBY_CURTAIN] = { "Brick Curtains", "Sea Glass" },
+        [BLOBBY_WALL] = { "Midnight Dot", "Seafoam Dot" },
+        [BLOBBY_FLOOR] = { "Warm Oak", "Smoked Planks" },
+        [BLOBBY_CLOCK] = { "Silver Clock", "Mint Clock" },
+        [BLOBBY_PLANT] = { "Desk Fern", "Lime in Clay" },
+        [BLOBBY_TOY] = { "Rubber Duck", "Pixel Ball" },
+    };
+    if (category == BLOBBY_BED) return blobby_bed_names[item];
+    if (category == BLOBBY_RUG) return blobby_rug_names[item];
+    return variants[category][item];
+}
+
+static const lv_image_dsc_t *toy_image(void)
+{
+    return decor_choice(BLOBBY_TOY) ? &blobby_img_toy_alt : &blobby_img_duck;
 }
 
 static void draw_clock(void)
 {
-    const uint16_t *room = (const uint16_t *)blobby_img_room.data;
-    for (int y = 0; y < 32; ++y)
-        memcpy(&clock_buf[y * 32], &room[(BLOBBY_CLOCK_Y + y) * 240 + BLOBBY_CLOCK_X], 64);
+    const bool wall = decor_choice(BLOBBY_WALL), face = decor_choice(BLOBBY_CLOCK);
+    if (wall || face) {
+        const lv_image_dsc_t *clock = wall ? (face ? &blobby_img_clock_both : &blobby_img_clock_wall) :
+                                           &blobby_img_clock_face;
+        memcpy(clock_buf, clock->data, sizeof(clock_buf));
+    } else {
+        const uint16_t *room = (const uint16_t *)blobby_img_room.data;
+        for (int y = 0; y < 32; ++y)
+            memcpy(&clock_buf[y * 32], &room[(BLOBBY_CLOCK_Y + y) * 240 + BLOBBY_CLOCK_X], 64);
+    }
     const time_t t = time(NULL);
     struct tm tm;
     localtime_r(&t, &tm);
@@ -453,11 +515,21 @@ static unsigned mess_count(void)
     return n > 5 ? 5 : n;
 }
 
-static void build_room(lv_obj_t *root, unsigned bed, unsigned rug)
+static void build_room(lv_obj_t *root)
 {
     const blobby_pet_t *p = &state.pet;
+    const unsigned bed = decor_choice(BLOBBY_BED), rug = decor_choice(BLOBBY_RUG);
+    const blobby_sky_t sky = sky_now();
+    static const lv_image_dsc_t *const windows[BLOBBY_SKY_COUNT] = {
+        [BLOBBY_DAWN] = &blobby_img_window_dawn, [BLOBBY_AFTERNOON] = &blobby_img_window_afternoon,
+        [BLOBBY_DUSK] = &blobby_img_window_dusk, [BLOBBY_NIGHT] = &blobby_img_window_night,
+    };
     image(root, &blobby_img_room, 0, 0);
-    if (night()) image(root, &blobby_img_window_night, BLOBBY_CROP_WINDOW_X, BLOBBY_CROP_WINDOW_Y);
+    if (decor_choice(BLOBBY_WALL)) image(root, &blobby_img_wall_alt, BLOBBY_CROP_WALL_X, BLOBBY_CROP_WALL_Y);
+    if (windows[sky]) image(root, windows[sky], BLOBBY_CROP_WINDOW_X, BLOBBY_CROP_WINDOW_Y);
+    if (decor_choice(BLOBBY_CURTAIN)) image(root, &blobby_img_curtain_alt, BLOBBY_CROP_WINDOW_X, BLOBBY_CROP_WINDOW_Y);
+    if (decor_choice(BLOBBY_FLOOR)) image(root, &blobby_img_floor_alt, BLOBBY_CROP_FLOOR_X, BLOBBY_CROP_FLOOR_Y);
+    if (decor_choice(BLOBBY_PLANT)) image(root, &blobby_img_plant_alt, BLOBBY_CROP_PLANT_X, BLOBBY_CROP_PLANT_Y);
     if (p->hatched) {
         /* Offline the desk lamp reports Blobby's own build: green fine, yellow needs care, red glitching. */
         const unsigned needs = blobby_needs(p);
@@ -466,12 +538,14 @@ static void build_room(lv_obj_t *root, unsigned bed, unsigned rug)
     }
     if (bed) image(root, blobby_img_beds[bed], BLOBBY_CROP_BED_X, BLOBBY_CROP_BED_Y);
     if (rug) image(root, blobby_img_rugs[rug], BLOBBY_CROP_RUG_X, BLOBBY_CROP_RUG_Y);
+    image(root, &blobby_img_stool, 173, 207);
+    if (p->hatched && activity != ACT_FETCH) image(root, toy_image(), 73, 248);
     sc.clock = lv_canvas_create(root);
     lv_canvas_set_buffer(sc.clock, clock_buf, 32, 32, LV_COLOR_FORMAT_RGB565);
     lv_obj_set_pos(sc.clock, BLOBBY_CLOCK_X, BLOBBY_CLOCK_Y);
     draw_clock();
     if (p->hatched)
-        for (unsigned i = 0; i < 4; ++i) sc.code[i] = rect(root, BLOBBY_MONITOR_X + 2, BLOBBY_MONITOR_Y + 2 + i * 8, 8, 3, BLOBBY_CODE_1);
+        for (unsigned i = 0; i < 4; ++i) sc.code[i] = hidden(rect(root, BLOBBY_MONITOR_X + 2, BLOBBY_MONITOR_Y + 2 + i * 8, 8, 3, C_GREEN));
     const unsigned tokens = p->hatched ? p->fuel / 20 : 0;
     for (unsigned i = 0; i < tokens && i < 5; ++i)
         image(root, &blobby_img_token, blobby_bowl_coins[i][0], blobby_bowl_coins[i][1]);
@@ -479,7 +553,7 @@ static void build_room(lv_obj_t *root, unsigned bed, unsigned rug)
         sc.mess[i] = image(root, i % 2 ? &blobby_img_dust : &blobby_img_bug, blobby_mess_spots[i][0], blobby_mess_spots[i][1]);
     const unsigned crates = p->hatched ? blobby_crates_waiting(p) : 0;
     for (unsigned i = 0; i < crates && i < 3; ++i) image(root, &blobby_img_crate, 208 - (int)i * 4, 272 - (int)i * 24);
-    if (night() && !p->sleeping) lv_obj_set_style_bg_opa(rect(root, 0, 0, 240, 320, 0x060a1c), 50, 0);
+    if (sky == BLOBBY_NIGHT && !p->sleeping) lv_obj_set_style_bg_opa(rect(root, 0, 0, 240, 320, 0x060a1c), 50, 0);
 }
 
 static lv_obj_t *fx(unsigned i, lv_obj_t *obj)
@@ -513,12 +587,12 @@ static void build_activity(lv_obj_t *root)
     static const uint32_t confetti[] = { C_SEL, 0x569cd6, 0xc586c0, 0x4ec9b0, 0xf14c4c };
     switch (activity) {
     case ACT_PAT:
-        fx(0, hidden(image(root, &blobby_img_glove, 0, 0)));
-        /* fall through */
+        fx(0, hidden(image(root, &blobby_img_heart, 0, 0)));
+        break;
     case ACT_HUG:
         for (unsigned i = 1; i <= 3; ++i) fx(i, hidden(image(root, &blobby_img_heart, 0, 0)));
         break;
-    case ACT_FETCH: fx(0, hidden(image(root, &blobby_img_duck, 0, 0))); break;
+    case ACT_FETCH: fx(0, hidden(image(root, toy_image(), 0, 0))); break;
     case ACT_SQUASH: case ACT_PATCH: case ACT_HATCH:
         for (unsigned i = 0; i < 4; ++i) fx(i, hidden(image(root, &blobby_img_sparkle, 0, 0)));
         if (activity == ACT_HATCH) {
@@ -529,14 +603,12 @@ static void build_activity(lv_obj_t *root)
     case ACT_EAT:
         lv_image_set_inner_align(fx(0, hidden(image(root, food_imgs[act_arg], 0, 0))), LV_IMAGE_ALIGN_TOP_LEFT);
         for (unsigned i = 1; i <= 6; ++i) fx(i, hidden(rect(root, 0, 0, 2, 2, 0xd4974e)));
+        for (unsigned i = 7; i <= 9; ++i) fx(i, hidden(image(root, &blobby_img_bubble, 0, 0)));
         break;
     case ACT_BATH:
         for (unsigned i = 2; i < 8; ++i) fx(i, hidden(image(root, &blobby_img_bubble, 0, 0)));
         break;
     case ACT_CLEAN: fx(0, hidden(image(root, &blobby_img_bot, 0, 0))); break;
-    case ACT_WORK:
-        for (unsigned i = 0; i < 3; ++i) fx(i, hidden(image(root, &blobby_img_coin, 0, 0)));
-        break;
     case ACT_DROP:
         fx(0, hidden(image(root, &blobby_img_chute, 0, 0)));
         fx(1, hidden(image(root, &blobby_img_crate, 0, 0)));
@@ -560,10 +632,10 @@ static void build_activity_front(lv_obj_t *root)
     }
 }
 
-static void build_home(lv_obj_t *root, unsigned bed, unsigned rug)
+static void build_home(lv_obj_t *root)
 {
     const blobby_pet_t *p = &state.pet;
-    build_room(root, bed, rug);
+    build_room(root);
     if (!p->hatched) {
         if (activity != ACT_HATCH) {
             image(root, &blobby_img_nest, 92, 284);
@@ -728,7 +800,7 @@ static void build_stats(lv_obj_t *root)
             lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_RIGHT, 0);
         }
     } else if (stats_page == 1) {
-        icon(root, &blobby_icon_wifi, 12, 50, C_DIM, 1);
+        icon(root, &blobby_icon_laptop_minimal, 12, 50, C_DIM, 1);
         label(root, 42, 54, "No agent link", C_TEXT, &blobby_font_20);
         lv_obj_t *body = label(root, 12, 86,
             "This desk tracks Blobby, not your agents. Even the lamp has a job:\n\n"
@@ -736,7 +808,7 @@ static void build_stats(lv_obj_t *root)
         lv_obj_set_width(body, 216);
     } else {
         static const char *const gestures[][3] = {
-            { "UP", "tap", "Pat" }, { "UP", "x2", "Fetch duck" }, { "UP", "hold", "Hug" },
+            { "UP", "tap", "Pat" }, { "UP", "x2", "Fetch toy" }, { "UP", "hold", "Hug" },
             { "DOWN", "tap", "Poke" }, { "DOWN", "x2", "Squash a bug" }, { "DOWN", "hold", "Lights" },
             { "OK", "tap", "Menu" }, { "OK", "x2", "Snack" }, { "OK", "hold", "Stats" },
         };
@@ -790,40 +862,49 @@ static void build_closet(lv_obj_t *root)
 
 static void build_decor(lv_obj_t *root)
 {
-    const blobby_pet_t *p = &state.pet;
-    const unsigned bed = spot == BLOBBY_BED ? selected : p->decor[BLOBBY_BED];
-    const unsigned rug = spot == BLOBBY_RUG ? selected : p->decor[BLOBBY_RUG];
-    build_home(root, bed, rug);
-    if (spot == BLOBBY_BED) sc.outline = rect(root, BLOBBY_CROP_BED_X + 4, BLOBBY_CROP_BED_Y, 64, 40, 0);
-    else sc.outline = rect(root, BLOBBY_CROP_RUG_X, BLOBBY_CROP_RUG_Y - 4, 144, 36, 0);
+    static const uint16_t bounds[][4] = {
+        [BLOBBY_BED] = {4, 220, 64, 40}, [BLOBBY_RUG] = {48, 268, 144, 36},
+        [BLOBBY_CURTAIN] = {6, 16, 92, 88}, [BLOBBY_WALL] = {2, 4, 236, 132},
+        [BLOBBY_FLOOR] = {2, 192, 236, 68}, [BLOBBY_CLOCK] = {110, 102, 36, 36},
+        [BLOBBY_PLANT] = {1, 158, 28, 55}, [BLOBBY_TOY] = {70, 244, 30, 18},
+    };
+    static const char *const categories[] = { "Bean bag", "Rug", "Curtains", "Wallpaper", "Floor", "Clock", "Plant", "Toy" };
+    build_home(root);
+    const uint16_t *b = bounds[spot];
+    sc.outline = rect(root, b[0], b[1], b[2], b[3], 0);
     lv_obj_set_style_bg_opa(sc.outline, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_color(sc.outline, lv_color_hex(C_SEL), 0);
     lv_obj_set_style_border_width(sc.outline, 2, 0);
-    rect(root, 0, 262, 240, 58, C_PANEL);
-    rect(root, 0, 262, 240, 2, C_EDGE);
-    const bool open = blobby_decor_unlocked(p, (blobby_spot_t)spot, selected);
+    const int panel_y = spot == BLOBBY_RUG || spot == BLOBBY_TOY ? 0 : 262;
+    rect(root, 0, panel_y, 240, 58, C_PANEL);
+    rect(root, 0, panel_y == 0 ? 56 : 262, 240, 2, C_EDGE);
+    const bool open = blobby_decor_unlocked(&state.pet, (blobby_spot_t)spot, selected);
     char line[48];
-    snprintf(line, sizeof(line), "%s", spot == BLOBBY_BED ? blobby_bed_names[selected] : blobby_rug_names[selected]);
-    lv_obj_t *t = label(root, 0, 268, line, open ? C_TEXT : C_SUB, &blobby_font_20);
+    snprintf(line, sizeof(line), "%s", decor_name((blobby_spot_t)spot, selected));
+    lv_obj_t *t = label(root, 0, panel_y + 6, line, open ? C_TEXT : C_SUB, &blobby_font_20);
     lv_obj_set_width(t, 240);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-    if (open) snprintf(line, sizeof(line), "%u of %u   OK: next spot", selected + 1, BLOBBY_DECOR_ITEMS);
+    if (open) snprintf(line, sizeof(line), "%s %u/%u  OK: next", categories[spot], selected + 1, blobby_decor_count((blobby_spot_t)spot));
     else snprintf(line, sizeof(line), "Unlocks at Lv %u", blobby_decor_level((blobby_spot_t)spot, selected));
-    lv_obj_t *s = label(root, 0, 292, line, open ? C_SUB : C_SEL, &blobby_font_20);
+    lv_obj_t *s = label(root, 0, panel_y + 30, line, open ? C_SUB : C_SEL, &blobby_font_20);
     lv_obj_set_width(s, 240);
     lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
 }
 
-static const char *const settings_items[] = {
-    "Brightness", "Screen off", "Clock", "Wi-Fi",
+enum {
+    SET_BRIGHTNESS, SET_TIMEOUT, SET_VOLUME, SET_SOUND, SET_CLOCK, SET_WIFI, SET_EXPORT,
 #ifdef CONFIG_BLOBBY_DEV_MODE
-    "Dev Mode",
+    SET_DEV,
 #endif
-    "Sound", "Export save",
+    SETTINGS_COUNT,
 };
-#define SETTINGS_COUNT (sizeof(settings_items) / sizeof(*settings_items))
-#define SET_SOUND (SETTINGS_COUNT - 2)
-#define SET_EXPORT (SETTINGS_COUNT - 1)
+static const char *const settings_items[SETTINGS_COUNT] = {
+    [SET_BRIGHTNESS] = "Brightness", [SET_TIMEOUT] = "Screen off", [SET_VOLUME] = "Volume",
+    [SET_SOUND] = "Sound", [SET_CLOCK] = "Clock", [SET_WIFI] = "Wi-Fi", [SET_EXPORT] = "Export save",
+#ifdef CONFIG_BLOBBY_DEV_MODE
+    [SET_DEV] = "Dev Mode",
+#endif
+};
 
 static const char *const help_items[] = { "How to play", "About" };
 
@@ -841,6 +922,8 @@ static const char *const dev_items[BLOBBY_DEV_COUNT + 1] = {
     [BLOBBY_DEV_STINKY] = "Needs a bath",
     [BLOBBY_DEV_MESSY] = "Messy room",
     [BLOBBY_DEV_LEVEL_UP] = "One XP to level up",
+    [BLOBBY_DEV_FULL_ASLEEP] = "Full stats, asleep",
+    [BLOBBY_DEV_DESK] = "Visit desk",
     [BLOBBY_DEV_COUNT] = "Advance 1 hour",
 };
 #endif
@@ -873,7 +956,7 @@ static const char *net_status(blobby_net_state_t s)
 
 static void build_settings(lv_obj_t *root)
 {
-    char bright[8], off[12], clock[8];
+    char bright[8], off[12], clock[8], volume[8];
     snprintf(bright, sizeof(bright), "%u%%", state.pet.brightness);
     if (state.pet.timeout) snprintf(off, sizeof(off), "%u min", state.pet.timeout);
     else snprintf(off, sizeof(off), "Never");
@@ -885,10 +968,13 @@ static void build_settings(lv_obj_t *root)
     } else {
         snprintf(clock, sizeof(clock), "--:--");
     }
-    const char *const values[SETTINGS_COUNT] = { bright, off, clock, net_status(net),
+    snprintf(volume, sizeof(volume), "%u%%", state.pet.volume);
+    const char *const values[SETTINGS_COUNT] = {
+        [SET_BRIGHTNESS] = bright, [SET_TIMEOUT] = off, [SET_VOLUME] = volume,
+        [SET_CLOCK] = clock, [SET_WIFI] = net_status(net),
         [SET_SOUND] = muted ? "Off" : "On" };
     page(root, "Settings", "OK: change  Hold OK: back");
-    rows(root, settings_items, values, SETTINGS_COUNT, SETTINGS_COUNT, 52, 34);
+    rows(root, settings_items, values, SETTINGS_COUNT, 7, 52, 34);
 }
 
 static void build_clock(lv_obj_t *root)
@@ -899,7 +985,7 @@ static void build_clock(lv_obj_t *root)
           : clock_first_run   ? "No Wi-Fi time yet. Set\nit here, or hold OK to\nset up Wi-Fi."
                               : "No Wi-Fi time yet. Set\nit here, or set up\nWi-Fi for exact time.",
           C_SUB, &blobby_font_20);
-    label(root, 12, 140, "Night: 19:00 to 07:00", C_DIM, &blobby_font_20);
+    label(root, 12, 140, "The window follows this clock.", C_DIM, &blobby_font_20);
     char part[4];
     for (int i = 0; i < 2; ++i) {
         const int x = 52 + i * 76;
@@ -1053,6 +1139,65 @@ static void place_pet_now(void)
     update_blobby(now, (int)((now - act_start) / 1000), &bx, &base);
 }
 
+#ifdef CONFIG_BLOBBY_DEV_MODE
+typedef struct {
+    struct { lv_area_t area; const char *text; } labels[48];
+    unsigned count;
+    bool ok;
+} text_layout_t;
+
+static lv_obj_tree_walk_res_t check_label(lv_obj_t *obj, void *data)
+{
+    if (!lv_obj_check_type(obj, &lv_label_class)) return LV_OBJ_TREE_WALK_NEXT;
+    for (unsigned i = 0; i < sizeof(sc.zs) / sizeof(sc.zs[0]); ++i)
+        if (obj == sc.zs[i]) return LV_OBJ_TREE_WALK_NEXT; /* Animated sleep particles, not UI copy. */
+    const char *text = lv_label_get_text(obj);
+    lv_area_t area;
+    lv_obj_get_content_coords(obj, &area);
+    const int width = lv_area_get_width(&area);
+    lv_point_t size;
+    lv_text_get_size(&size, text, lv_obj_get_style_text_font(obj, LV_PART_MAIN),
+                     lv_obj_get_style_text_letter_space(obj, LV_PART_MAIN),
+                     lv_obj_get_style_text_line_space(obj, LV_PART_MAIN), width,
+                     lv_label_get_recolor(obj) ? LV_TEXT_FLAG_RECOLOR : LV_TEXT_FLAG_NONE);
+    if (size.x <= 0 || size.y <= 0) return LV_OBJ_TREE_WALK_NEXT;
+
+    const lv_text_align_t align = lv_obj_calculate_style_text_align(obj, LV_PART_MAIN, text);
+    if (align == LV_TEXT_ALIGN_CENTER) area.x1 += (width - size.x) / 2;
+    else if (align == LV_TEXT_ALIGN_RIGHT) area.x1 += width - size.x;
+    area.x2 = area.x1 + size.x - 1;
+    area.y2 = area.y1 + size.y - 1;
+    if (!lv_obj_area_is_visible(obj, &area)) return LV_OBJ_TREE_WALK_NEXT;
+
+    text_layout_t *layout = data;
+    for (unsigned i = 0; i < layout->count; ++i) {
+        const lv_area_t other = layout->labels[i].area;
+        if (area.x1 > other.x2 || area.x2 < other.x1 || area.y1 > other.y2 || area.y2 < other.y1) continue;
+        ESP_LOGE("blobby-dev", "Text overlap page=%d: \"%.48s\" and \"%.48s\"", screen, layout->labels[i].text, text);
+        layout->ok = false;
+        return LV_OBJ_TREE_WALK_END;
+    }
+    if (layout->count == sizeof(layout->labels) / sizeof(layout->labels[0])) {
+        ESP_LOGE("blobby-dev", "Text layout check exceeded label budget on page=%d", screen);
+        layout->ok = false;
+        return LV_OBJ_TREE_WALK_END;
+    }
+    layout->labels[layout->count].area = area;
+    layout->labels[layout->count++].text = text;
+    return LV_OBJ_TREE_WALK_NEXT;
+}
+
+static bool check_text_layout(lv_obj_t *root)
+{
+    static text_layout_t layout;
+    layout.count = 0;
+    layout.ok = true;
+    lv_obj_update_layout(root);
+    lv_obj_tree_walk(root, check_label, &layout);
+    return layout.ok;
+}
+#endif
+
 static bool render(void)
 {
     if (!bsp_lvgl_lock(1000)) {
@@ -1067,7 +1212,7 @@ static bool render(void)
     memset(&sc, 0, sizeof(sc));
     switch (screen) {
     case HOME:
-        build_home(root, state.pet.decor[BLOBBY_BED], state.pet.decor[BLOBBY_RUG]);
+        build_home(root);
         if (panel == PANEL_MENU) build_menu(root);
         else if (panel == PANEL_FOOD) build_food(root);
         place_pet_now();
@@ -1090,7 +1235,7 @@ static bool render(void)
 #endif
     }
 #ifdef CONFIG_BLOBBY_DEV_MODE
-    if (screen == HOME || screen == DECOR) {
+    if (screen == HOME) {
         lv_obj_t *dev = label(root, 96, 4, "DEV", C_SEL, &blobby_font_16);
         lv_obj_set_width(dev, 48);
         lv_obj_set_style_text_align(dev, LV_TEXT_ALIGN_CENTER, 0);
@@ -1099,14 +1244,15 @@ static bool render(void)
     const time_t now_s = time(NULL);
     struct tm tm;
     localtime_r(&now_s, &tm);
+    const bool layout_ok = check_text_layout(root);
     ESP_LOGI("blobby-dev", "page=%d sel=%u panel=%d menu=%u tab=%u spot=%u stats=%u act=%s hatch=%u warm=%u xp=%u lv=%u "
              "tokens=%u fuel=%u joy=%u energy=%u hyg=%u cache=%u sleep=%u crates=%u outfit=%u/%u/%u/%u decor=%u/%u "
-             "needs=%u bright=%u timeout=%u clock=%02d:%02d correct=%u net=%s synced=%u muted=%u card=%u scroll=%ld",
+             "needs=%u bright=%u timeout=%u volume=%u clock=%02d:%02d correct=%u net=%s synced=%u muted=%u card=%u layout=%s scroll=%ld",
              screen, selected, panel, menu_sel, tab, spot, stats_page, act_names[activity], p->hatched, warmth, p->xp,
              blobby_level(p->xp), p->tokens, p->fuel, p->joy, p->energy, p->hygiene, p->cache, p->sleeping, p->crates,
              p->outfit[0], p->outfit[1], p->outfit[2], p->outfit[3], p->decor[0], p->decor[1], blobby_needs(p),
-             p->brightness, p->timeout, tm.tm_hour, tm.tm_min, screen == TAKEAWAY && answered_correctly,
-             net_status(net), blobby_net_synced(), muted, note,
+             p->brightness, p->timeout, p->volume, tm.tm_hour, tm.tm_min, screen == TAKEAWAY && answered_correctly,
+             net_status(net), blobby_net_synced(), muted, note, layout_ok ? "ok" : "fail",
              reading ? (long)lv_obj_get_scroll_bottom(reading) : 0L);
 #endif
     bsp_lvgl_unlock();
@@ -1118,6 +1264,19 @@ static bool render(void)
 static int wave(int64_t t, int period, int amplitude)
 {
     return (int)(amplitude * sinf((float)(t % period) * 6.2831853f / period));
+}
+
+static int approach(int current, int target, int speed)
+{
+    const int delta = target - current;
+    return current + (delta > speed ? speed : delta < -speed ? -speed : delta);
+}
+
+static bool visiting(visit_t place)
+{
+    return screen == HOME && panel == PANEL_NONE && activity == ACT_NONE &&
+           !state.pet.sleeping && !blobby_glitchy(&state.pet) &&
+           visit == place && pet_x == visits[place].x && pet_y == visits[place].y;
 }
 
 static void update_blobby(int64_t now, int t, int *bx_out, int *base_out)
@@ -1132,24 +1291,23 @@ static void update_blobby(int64_t now, int t, int *bx_out, int *base_out)
         base = 272;
         o = (blobby_outfit_t){ 0, M_COLD_START, BLOBBY_EMOTE_SPARKLY, 0 };
     } else if (p->sleeping) {
-        bx = 34;
-        base = 256;
-    } else if (activity == ACT_WORK) {
-        bx = 186;
-        base = 240;
-        o.move = M_VIBE;
-        o.emote = E_DETERMINED;
+        bx = visits[VISIT_BAG].x;
+        base = visits[VISIT_BAG].y;
     } else if (activity != ACT_NONE) {
         static const uint8_t moves[ACT_COUNT] = {
-            [ACT_PAT] = M_UPVOTED, [ACT_HUG] = M_FLATTEN, [ACT_POKE] = M_STANDBY, [ACT_FETCH] = M_JUMP,
+            [ACT_PAT] = M_STANDBY, [ACT_HUG] = M_FLATTEN, [ACT_POKE] = M_STANDBY, [ACT_FETCH] = M_JUMP,
             [ACT_SQUASH] = M_CLAP, [ACT_EAT] = M_VERBOSE, [ACT_BATH] = M_STANDBY, [ACT_CLEAN] = M_CLAP,
-            [ACT_PATCH] = M_APPROVE, [ACT_DROP] = M_STANDBY, [ACT_LEVEL] = M_DEAL, [ACT_REFUSE] = M_NO_COMMENT,
+            [ACT_PATCH] = M_APPROVE, [ACT_SMILE] = M_STANDBY, [ACT_DROP] = M_STANDBY,
+            [ACT_LEVEL] = M_DEAL, [ACT_REFUSE] = M_NO_COMMENT,
         };
         o.move = moves[activity];
         if (activity == ACT_POKE) {
             o.emote = E_SHOOK;
             hop = t < 300 ? -6 : 0;
-        } else if (activity == ACT_FETCH || activity == ACT_EAT) {
+        } else if (activity == ACT_PAT) {
+            o.emote = t < 600 ? E_CONTENT : E_HAPPY;
+            if (t < 600) hop = abs(wave(t, 600, 4));
+        } else if (activity == ACT_FETCH || activity == ACT_EAT || activity == ACT_SMILE || activity == ACT_HUG) {
             o.emote = E_HAPPY;
         } else if (activity == ACT_BATH) {
             o.emote = E_CONTENT;
@@ -1159,23 +1317,38 @@ static void update_blobby(int64_t now, int t, int *bx_out, int *base_out)
             if (t >= 2000) o.move = M_CLAP;
         }
     } else if (panel == PANEL_NONE && screen == HOME && !blobby_glitchy(p)) {
-        /* Wander the rug: walk with a hop, then idle in the worn move for a few seconds. */
-        if (pet_x != target_x && now >= pause_until) {
-            const int step = target_x > pet_x ? 2 : -2;
-            pet_x += abs(target_x - pet_x) < 2 ? target_x - pet_x : step;
-            facing_left = step < 0;
+        if (pet_x == visits[visit].x && pet_y == visits[visit].y) {
+            if (now >= pause_until)
+                visit = (visit + 1U + esp_random() % (VISIT_COUNT - 1U)) % VISIT_COUNT;
+            else if (visit == VISIT_DESK) {
+                o.move = M_VIBE;
+                o.emote = E_DETERMINED;
+            } else if (visit == VISIT_BAG) {
+                o.move = M_FLATTEN;
+                o.emote = E_CONTENT;
+            }
+        }
+        if (pet_x != visits[visit].x || pet_y != visits[visit].y) {
+            if (pet_x != visits[visit].x) facing_left = pet_x > visits[visit].x;
+            pet_x = approach(pet_x, visits[visit].x, 3);
+            pet_y = approach(pet_y, visits[visit].y, 2);
             o.move = M_STANDBY;
             hop = (now / 240000) % 2 ? -4 : 0;
-            if (pet_x == target_x) pause_until = now + (2000 + (int64_t)(esp_random() % 4000)) * 1000;
-        } else if (now >= pause_until) {
-            target_x = 72 + (int)(esp_random() % 97);
+            if (pet_x == visits[visit].x && pet_y == visits[visit].y) {
+                pause_until = now + (visit == VISIT_DESK ? 6500 : 3500) * 1000LL;
+#ifdef CONFIG_BLOBBY_DEV_MODE
+                ESP_LOGI("blobby-dev", "Roam visit=%d x=%d y=%d", visit, pet_x, pet_y);
+#endif
+            }
         }
         bx = pet_x;
+        base = pet_y;
     }
+    if (activity != ACT_NONE && activity != ACT_HATCH) bx = bx < 76 ? 76 : bx > 164 ? 164 : bx;
     if (screen == HOME && activity == ACT_NONE && panel == PANEL_NONE) flags |= facing_left ? BLOBBY_ART_LEFT : 0;
     pose(o, flags, now);
     place(sc.pet, bx - PET_W / 2, base - PET_H + hop, true);
-    place(sc.shadow, bx - 18, base - 3, !p->sleeping);
+    place(sc.shadow, bx - 18, base - 3, !p->sleeping && !visiting(VISIT_BAG) && !visiting(VISIT_DESK));
     *bx_out = bx;
     *base_out = base;
 }
@@ -1205,16 +1378,14 @@ static void update(int64_t now)
     localtime_r(&clock_now, &tm);
     if (tm.tm_hour * 60 + tm.tm_min != sc.clock_minute) draw_clock();
 
-    /* Monitor: code scrolls at the desk; during a side gig it turns into a busy dashboard. */
+    /* Offline, the desk animates only while Blobby is there. */
     static const uint8_t lines[5][2] = { { 0, 6 }, { 1, 4 }, { 2, 8 }, { 1, 5 }, { 0, 3 } };
-    static const uint32_t code_colors[] = { BLOBBY_CODE_1, BLOBBY_CODE_4, BLOBBY_CODE_2, BLOBBY_CODE_3, BLOBBY_CODE_5 };
-    const unsigned scroll = (unsigned)(ms / (activity == ACT_WORK ? 150 : 400));
+    const unsigned scroll = (unsigned)(ms / 240);
+    const bool typing = visiting(VISIT_DESK);
     for (unsigned i = 0; i < 4 && sc.code[i]; ++i) {
         const unsigned l = (i + scroll) % 5;
-        lv_obj_set_x(sc.code[i], BLOBBY_MONITOR_X + 2 + lines[l][0] * 4);
+        place(sc.code[i], BLOBBY_MONITOR_X + 2 + lines[l][0] * 4, BLOBBY_MONITOR_Y + 2 + i * 8, typing);
         lv_obj_set_width(sc.code[i], lines[l][1] * 4 - 2);
-        const uint32_t color = activity == ACT_WORK ? (l == 4 ? C_RED : C_GREEN) : code_colors[l];
-        lv_obj_set_style_bg_color(sc.code[i], lv_color_hex(color), 0);
     }
 
     if (!p->hatched && sc.egg) {
@@ -1249,13 +1420,16 @@ static void update(int64_t now)
     if (sc.outline) place(sc.outline, lv_obj_get_x(sc.outline), lv_obj_get_y(sc.outline), (ms / 300) % 2);
 
     switch (activity) {
-    case ACT_PAT:
-        place(sc.fx[0], bx - 14, base - 84 + ((t / 260) % 2) * 6, true);
-        /* fall through */
+    case ACT_PAT: {
+        const int rise = t - 600;
+        place(sc.fx[0], bx - 5, base - 66 - rise / 45, rise >= 0 && rise < 1100);
+        break;
+    }
     case ACT_HUG:
         for (unsigned i = 1; i <= 3; ++i) {
             const int ph = (t + (int)i * 300) % 900;
-            place(sc.fx[i], bx - 24 + (int)i * 12 + wave(ph, 900, 3), base - 52 - ph * 34 / 900, ph < 800);
+            place(sc.fx[i], bx - 24 + (int)i * 12 + wave(ph, 900, 3), base - 52 - ph * 34 / 900,
+                  ph < 800 && t >= 250);
         }
         break;
     case ACT_FETCH: {
@@ -1276,11 +1450,15 @@ static void update(int64_t now)
     }
     case ACT_EAT: {
         const lv_image_dsc_t *src = food_imgs[act_arg];
-        const int bite = t / 700 > 3 ? 3 : t / 700, w = src->header.w;
+        const int bite = t / 500 > 3 ? 3 : t / 500, w = src->header.w;
         place(sc.fx[0], bx - 44, base - 24, bite < 3);
         if (bite < 3) lv_obj_set_width(sc.fx[0], w - w * bite / 4);
         for (unsigned i = 1; i <= 6; ++i)
-            place(sc.fx[i], bx - 44 + (int)i * 5, base - 2 + (int)(i % 2) * 3, (int)i <= bite * 2);
+            place(sc.fx[i], bx - 44 + (int)i * 5, base - 2 + (int)(i % 2) * 3, (int)i <= bite * 2 && t < 1900);
+        for (int i = 0; i < 3; ++i) {
+            const int rise = t - MEAL_BURP_MS - i * 160;
+            place(sc.fx[7 + i], bx + 18 + i * 7 + rise / 130, base - 42 - rise / 26, rise >= 0 && rise < 650);
+        }
         break;
     }
     case ACT_BATH:
@@ -1298,12 +1476,6 @@ static void update(int64_t now)
             if (sc.mess[i]) place(sc.mess[i], blobby_mess_spots[i][0], blobby_mess_spots[i][1], blobby_mess_spots[i][0] > x + 14);
         break;
     }
-    case ACT_WORK:
-        for (unsigned i = 0; i < 3; ++i) {
-            const int ph = (t + (int)i * 300) % 900;
-            place(sc.fx[i], 150 + (int)i * 10, 200 - ph * 60 / 900, true);
-        }
-        break;
     case ACT_DROP: {
         const int ph = t > 2000 ? 2000 : t, y = -40 + ph * (256 + 40) / 2000;
         place(sc.fx[0], 88, y - 50, t < 2000);
@@ -1328,12 +1500,19 @@ static void update(int64_t now)
 
 static void start(act_t act, unsigned arg)
 {
+    static const blobby_sound_t sounds[ACT_COUNT] = {
+        [ACT_WARM] = SOUND_WARM, [ACT_HATCH] = SOUND_REWARD, [ACT_PAT] = SOUND_PAT,
+        [ACT_HUG] = SOUND_HUG, [ACT_POKE] = SOUND_POKE, [ACT_FETCH] = SOUND_FETCH,
+        [ACT_SQUASH] = SOUND_SQUASH, [ACT_EAT] = SOUND_EAT, [ACT_BATH] = SOUND_BATH,
+        [ACT_CLEAN] = SOUND_CLEAN, [ACT_PATCH] = SOUND_PATCH, [ACT_SMILE] = SOUND_SMILE,
+        [ACT_DROP] = SOUND_REWARD, [ACT_LEVEL] = SOUND_REWARD, [ACT_REFUSE] = SOUND_ERROR,
+    };
     activity = act;
     act_arg = arg;
     act_start = esp_timer_get_time();
     act_end = act_start + act_ms[act] * 1000LL;
-    blobby_sound_play(act == ACT_REFUSE ? SOUND_ERROR :
-        act == ACT_HATCH || act == ACT_LEVEL || act == ACT_DROP ? SOUND_REWARD : SOUND_CARE);
+    burped = false;
+    blobby_sound_play(sounds[act]);
 }
 
 static void unlocked_at(unsigned level, char *out, size_t size)
@@ -1341,31 +1520,31 @@ static void unlocked_at(unsigned level, char *out, size_t size)
     *out = 0;
     for (unsigned f = 0; f < BLOBBY_FOODS; ++f)
         if (blobby_foods[f].level == level) snprintf(out, size, "New food: %s", blobby_foods[f].name);
-    for (unsigned i = 1; i < BLOBBY_DECOR_ITEMS; ++i) {
-        if (blobby_decor_level(BLOBBY_BED, i) == level) snprintf(out, size, "New: %s", blobby_bed_names[i]);
-        if (blobby_decor_level(BLOBBY_RUG, i) == level) snprintf(out, size, "New: %s", blobby_rug_names[i]);
-    }
-}
-
-/* Runs a care action, then plays its scene or a polite refusal. */
-static void act(bool done, act_t scene, unsigned arg)
-{
-    start(done ? scene : ACT_REFUSE, arg);
-    save();
+    for (blobby_spot_t category = BLOBBY_BED; category < BLOBBY_DECOR_SPOTS; ++category)
+        for (unsigned i = 1; i < blobby_decor_count(category); ++i)
+            if (blobby_decor_level(category, i) == level) snprintf(out, size, "New: %s", decor_name(category, i));
 }
 
 static void care(blobby_care_t action, act_t scene)
 {
     const unsigned level = blobby_level(state.pet.xp), cache = state.pet.cache / 20;
+    const bool cosmetic = (action == BLOBBY_PLAY && state.pet.joy == 100) ||
+                          (action == BLOBBY_BATH && state.pet.hygiene == 100);
+    const bool was_sleeping = state.pet.sleeping;
     const bool done = blobby_care(&state.pet, action);
-    act(done, scene, action == BLOBBY_SQUASH ? state.pet.cache / 20 : cache);
+    start(done ? scene : ACT_REFUSE, action == BLOBBY_SQUASH ? state.pet.cache / 20 : cache);
+    if (done && (!cosmetic || was_sleeping)) save();
     level_pending |= blobby_level(state.pet.xp) > level;
 }
 
 static void feed(unsigned food)
 {
     const unsigned level = blobby_level(state.pet.xp);
-    act(blobby_feed(&state.pet, food), ACT_EAT, food);
+    const bool full = state.pet.fuel == 100;
+    const bool was_sleeping = state.pet.sleeping;
+    const bool done = blobby_feed(&state.pet, food);
+    start(!done ? ACT_REFUSE : full ? ACT_SMILE : ACT_EAT, food);
+    if (done && (!full || was_sleeping)) save();
     level_pending |= blobby_level(state.pet.xp) > level;
 }
 
@@ -1489,7 +1668,6 @@ static bool home_key(blobby_key_t key)
         case MENU_CLEAN: care(BLOBBY_CLEAN, ACT_CLEAN); break;
         case MENU_PATCH: care(BLOBBY_HEAL, ACT_PATCH); break;
         case MENU_LIGHTS: blobby_care(p, BLOBBY_REST); save(); break;
-        case MENU_WORK: care(BLOBBY_WORK, ACT_WORK); break;
         case MENU_LEARN: open_screen(NOTES, note); break;
         case MENU_DROPS: open_drop(); break;
         case MENU_CLOSET: tab = BLOBBY_LOOK; open_screen(CLOSET, p->outfit[BLOBBY_LOOK]); break;
@@ -1524,18 +1702,18 @@ static bool home_key(blobby_key_t key)
         }
         return true;
     }
-    if (p->sleeping) {
-        if (key.button != BSP_BTN_DOWN || !hold) return false;
-        blobby_care(p, BLOBBY_REST);
-        save();
-        return true;
-    }
     if (key.button == BSP_BTN_UP) {
         if (tap) care(BLOBBY_PAT, ACT_PAT);
         else if (twice) care(BLOBBY_PLAY, ACT_FETCH);
         else care(BLOBBY_HUG, ACT_HUG);
     } else {
-        if (tap) start(ACT_POKE, 0);
+        if (tap) {
+            if (p->sleeping) {
+                p->sleeping = false;
+                save();
+            }
+            start(ACT_POKE, 0);
+        }
         else if (twice) care(BLOBBY_SQUASH, ACT_SQUASH);
         else {
             blobby_care(p, BLOBBY_REST);
@@ -1562,7 +1740,12 @@ static bool page_key(blobby_key_t key)
         }
         const bool down = key.button == BSP_BTN_DOWN;
         const bool can_scroll = reading && (down ? lv_obj_get_scroll_bottom(reading) > 0 : lv_obj_get_scroll_y(reading) > 0);
-        if (can_scroll) lv_obj_scroll_by(reading, 0, down ? -160 : 160, LV_ANIM_OFF);
+        if (can_scroll) {
+            lv_obj_scroll_by(reading, 0, down ? -160 : 160, LV_ANIM_OFF);
+#ifdef CONFIG_BLOBBY_DEV_MODE
+            check_text_layout(lv_screen_active());
+#endif
+        }
         bsp_lvgl_unlock();
         if (can_scroll) {
             blobby_sound_play(SOUND_TICK);
@@ -1615,21 +1798,21 @@ static bool page_key(blobby_key_t key)
             }
             return true;
         }
-        selected = wrap(selected, step(key), BLOBBY_DECOR_ITEMS);
+        selected = wrap(selected, step(key), blobby_decor_count((blobby_spot_t)spot));
         if (blobby_set_decor(p, (blobby_spot_t)spot, selected)) save();
         return true;
     case CLOCK:
         if (key.button == BSP_BTN_OK) {
             if (hold) {
                 if (clock_first_run) open_screen(WIFI, 0);
-                else open_screen(SETTINGS, 2);
+                else open_screen(SETTINGS, SET_CLOCK);
             } else if (selected == 0) {
                 selected = 1;
             } else {
                 set_clock(edit_h, edit_m);
                 save();
                 if (clock_first_run) open_screen(HOME, 0);
-                else open_screen(SETTINGS, 2);
+                else open_screen(SETTINGS, SET_CLOCK);
             }
             return true;
         }
@@ -1644,7 +1827,7 @@ static bool page_key(blobby_key_t key)
         } else if (key.button != BSP_BTN_OK) {
             selected = wrap(selected, step(key), choices());
         } else if (hold) {
-            if (!clock_first_run) open_screen(SETTINGS, 3);
+            if (!clock_first_run) open_screen(SETTINGS, SET_WIFI);
             else if (clock_known()) open_screen(HOME, 0);
             else open_clock(true);
         } else if (selected == 0) {
@@ -1661,7 +1844,7 @@ static bool page_key(blobby_key_t key)
     if (key.button == BSP_BTN_OK && hold) {
         if (screen == READ || screen == QUIZ || screen == TAKEAWAY) open_screen(NOTES, note);
 #ifdef CONFIG_BLOBBY_DEV_MODE
-        else if (screen == DEV) open_screen(SETTINGS, 4);
+        else if (screen == DEV) open_screen(SETTINGS, SET_DEV);
 #endif
         else open_screen(HOME, 0);
         return true;
@@ -1715,20 +1898,23 @@ static bool page_key(blobby_key_t key)
         else open_screen(NOTES, note);
         break;
     case SETTINGS:
-        if (selected == 0) {
-            p->brightness = p->brightness == 100 ? 40 : p->brightness + 30;
+        if (selected == SET_BRIGHTNESS) {
+            p->brightness = p->brightness == 100 ? 30 : p->brightness == 70 ? 100 : p->brightness + 20;
             bsp_display_backlight(p->brightness);
-        } else if (selected == 1) {
+        } else if (selected == SET_TIMEOUT) {
             switch (p->timeout) {
-            case 2: p->timeout = 3; break;
-            case 3: p->timeout = 5; break;
-            case 5: p->timeout = 0; break;
-            default: p->timeout = 2; break;
+            case 0: p->timeout = 1; break;
+            case 1: p->timeout = 2; break;
+            case 2: p->timeout = 5; break;
+            default: p->timeout = 0; break;
             }
-        } else if (selected == 2) {
+        } else if (selected == SET_VOLUME) {
+            p->volume = p->volume == 50 ? 100 : 50;
+            blobby_sound_volume(p->volume);
+        } else if (selected == SET_CLOCK) {
             open_clock(false);
             break;
-        } else if (selected == 3) {
+        } else if (selected == SET_WIFI) {
             open_screen(WIFI, 0);
             break;
         } else if (selected == SET_SOUND) {
@@ -1770,6 +1956,11 @@ static bool page_key(blobby_key_t key)
             level_pending = false;
             answered_correctly = false;
             bsp_display_backlight(state.pet.brightness);
+            blobby_sound_volume(state.pet.volume);
+            visit = selected == BLOBBY_DEV_DESK ? VISIT_DESK : VISIT_RUG;
+            pet_x = visits[VISIT_RUG].x;
+            pet_y = visits[VISIT_RUG].y;
+            pause_until = esp_timer_get_time() + 3500000;
         }
         last_tick = esp_timer_get_time();
         open_screen(HOME, 0);
@@ -1817,8 +2008,9 @@ void app_main(void)
     card_count = blobby_content_count();
     for (unsigned i = 0; i < card_count; ++i)
         if (blobby_content_card(i)->slot == state.last_note) note = i;
-    bool battery_ready = bsp_battery_init() == ESP_OK;
-    if (!battery_ready) ESP_LOGW(TAG, "Battery indicator unavailable");
+    const esp_err_t battery_init = bsp_battery_init();
+    const bool poll_battery = battery_init == ESP_OK || battery_init == ESP_ERR_TIMEOUT;
+    if (!poll_battery) ESP_LOGW(TAG, "Battery indicator unavailable: %s", esp_err_to_name(battery_init));
     if (bsp_display_init() != ESP_OK || !bsp_lvgl_init()) {
         ESP_LOGE(TAG, "Display initialization failed");
         return;
@@ -1829,13 +2021,16 @@ void app_main(void)
         return;
     }
     bsp_display_backlight(state.pet.brightness);
+    blobby_sound_volume(state.pet.volume);
     blobby_sound_enable(!muted);
     if (!clock_known()) open_clock(true);
-    battery_soc = battery_ready ? bsp_battery_soc() : -1;
+    if (poll_battery) battery_soc = bsp_battery_soc_checked();
     render();
     int64_t last_input = esp_timer_get_time();
+    int64_t battery_due = last_input + (battery_soc < 0 ? BATTERY_RETRY_US : BATTERY_REFRESH_US);
     last_tick = last_input;
-    bool wake_press = false, synced = false, dark = night();
+    bool wake_press = false, synced = false;
+    blobby_sky_t sky = sky_now();
     for (;;) {
         blobby_key_t key;
         const TickType_t wait = pdMS_TO_TICKS(animated() && brightness_stage != 2 ? TICK_MS : 1000);
@@ -1876,11 +2071,16 @@ void app_main(void)
             brightness_stage = 1;
         }
         if (activity != ACT_NONE && now >= act_end) changed = finish() || changed;
+        else if (activity == ACT_EAT && !burped && now - act_start >= MEAL_BURP_MS * 1000LL) {
+            burped = true;
+            blobby_sound_play(SOUND_BURP);
+        }
         const blobby_net_state_t was = net;
         net = blobby_net_poll();
         if (net != was && (screen == HOME || screen == SETTINGS || screen == WIFI || screen == EXPORT)) changed = true;
-        if (night() != dark) {
-            dark = !dark;
+        const blobby_sky_t next_sky = sky_now();
+        if (next_sky != sky) {
+            sky = next_sky;
             changed = changed || screen == HOME || screen == DECOR;
         }
         if (blobby_net_synced() && !synced) {
@@ -1889,10 +2089,15 @@ void app_main(void)
             if (screen == CLOCK && clock_first_run) open_screen(HOME, 0);
             changed = changed || screen == HOME || screen == SETTINGS || screen == WIFI || screen == CLOCK;
         }
-        if (changed && brightness_stage != 2) {
-            battery_soc = battery_ready ? bsp_battery_soc() : -1;
-            render();
+        if (poll_battery && brightness_stage != 2 && now >= battery_due) {
+            const int soc = bsp_battery_soc_checked();
+            battery_due = now + (soc < 0 ? BATTERY_RETRY_US : BATTERY_REFRESH_US);
+            if (soc >= 0 && soc != battery_soc) {
+                battery_soc = soc;
+                changed = changed || screen == HOME || screen == DECOR;
+            }
         }
+        if (changed && brightness_stage != 2) render();
         update(now);
     }
 }

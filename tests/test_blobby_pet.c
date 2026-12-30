@@ -15,13 +15,12 @@ static void test_care(void)
     assert(pet.sleeping && pet.fuel == 32 && pet.hygiene == 58 && !blobby_glitchy(&pet));
     blobby_tick(&pet, 500);
     assert(pet.fuel == 32 && pet.hatched);
-    assert(!blobby_feed(&pet, 0) && !blobby_care(&pet, BLOBBY_BATH));
-
-    assert(blobby_care(&pet, BLOBBY_REST) && !pet.sleeping);
-    assert(blobby_feed(&pet, 0));
+    assert(!blobby_feed(&pet, 4) && pet.sleeping);
+    assert(blobby_feed(&pet, 0) && !pet.sleeping);
     assert(pet.fuel == 67 && pet.tokens == 4 && pet.xp == 1);
     blobby_feed(&pet, 0);
-    assert(!blobby_feed(&pet, 0));
+    pet.sleeping = true;
+    assert(blobby_feed(&pet, 0) && !pet.sleeping);
     assert(pet.fuel == 100 && pet.tokens == 3 && pet.xp == 2);
 
     pet.fuel = 1;
@@ -35,15 +34,18 @@ static void test_care(void)
     assert(!blobby_feed(&pet, 1));
 
     assert(blobby_care(&pet, BLOBBY_BATH) && pet.hygiene == 100 && pet.xp == 6);
-    assert(!blobby_care(&pet, BLOBBY_BATH));
+    pet.sleeping = true;
+    assert(blobby_care(&pet, BLOBBY_BATH) && !pet.sleeping && pet.xp == 6);
     pet.cache = 45;
     assert(blobby_care(&pet, BLOBBY_SQUASH) && blobby_care(&pet, BLOBBY_SQUASH) && pet.cache == 5);
     assert(!blobby_care(&pet, BLOBBY_SQUASH) && pet.xp == 6);
-    pet.energy = 30;
-    assert(blobby_care(&pet, BLOBBY_WORK) && pet.energy == 15 && pet.tokens == 2);
-    assert(!blobby_care(&pet, BLOBBY_WORK));
+    pet.energy = 9;
+    pet.sleeping = true;
+    assert(!blobby_care(&pet, BLOBBY_PLAY) && pet.sleeping);
     pet.joy = 99;
-    assert(blobby_care(&pet, BLOBBY_PAT) && pet.joy == 100 && !blobby_care(&pet, BLOBBY_PLAY));
+    assert(blobby_care(&pet, BLOBBY_PAT) && pet.joy == 100 && !pet.sleeping);
+    pet.sleeping = true;
+    assert(blobby_care(&pet, BLOBBY_PLAY) && !pet.sleeping && pet.energy == 9 && pet.xp == 6);
 }
 
 static void test_unlocks(void)
@@ -55,6 +57,10 @@ static void test_unlocks(void)
     pet.xp = BLOBBY_XP_PER_LEVEL;
     assert(blobby_set_decor(&pet, BLOBBY_BED, 1) && !blobby_set_decor(&pet, BLOBBY_RUG, 1));
     assert(blobby_decor_level(BLOBBY_RUG, 3) == 7 && blobby_valid(&pet));
+    assert(!blobby_set_decor(&pet, BLOBBY_CURTAIN, 1));
+    pet.xp = 20;
+    assert(blobby_set_decor(&pet, BLOBBY_CURTAIN, 1) && blobby_valid(&pet));
+    assert(!blobby_set_decor(&pet, BLOBBY_CURTAIN, 2));
     pet.xp = 0;
     assert(!blobby_valid(&pet));
 
@@ -63,9 +69,30 @@ static void test_unlocks(void)
         bool found = false;
         for (unsigned f = 0; f < BLOBBY_FOODS; ++f) found |= blobby_foods[f].level == level;
         for (unsigned s = 0; s < BLOBBY_DECOR_SPOTS; ++s)
-            for (unsigned i = 0; i < BLOBBY_DECOR_ITEMS; ++i) found |= blobby_decor_level((blobby_spot_t)s, i) == level;
+            for (unsigned i = 0; i < blobby_decor_count((blobby_spot_t)s); ++i)
+                found |= blobby_decor_level((blobby_spot_t)s, i) == level;
         assert(found);
     }
+}
+
+static void test_sky_and_legacy_settings(void)
+{
+    assert(blobby_sky(-1) == BLOBBY_MORNING);
+    assert(blobby_sky(4) == BLOBBY_NIGHT && blobby_sky(5) == BLOBBY_DAWN);
+    assert(blobby_sky(7) == BLOBBY_DAWN && blobby_sky(8) == BLOBBY_MORNING);
+    assert(blobby_sky(11) == BLOBBY_MORNING && blobby_sky(12) == BLOBBY_AFTERNOON);
+    assert(blobby_sky(16) == BLOBBY_AFTERNOON && blobby_sky(17) == BLOBBY_DUSK);
+    assert(blobby_sky(19) == BLOBBY_DUSK && blobby_sky(20) == BLOBBY_NIGHT);
+    blobby_pet_t old = blobby_new_pet();
+    old.brightness = 40;
+    old.timeout = 3;
+    old.volume = 0;
+    blobby_upgrade_settings(&old);
+    assert(blobby_valid(&old) && old.brightness == 50 && old.timeout == 2 && old.volume == 50);
+    old.brightness = 100;
+    old.timeout = 0;
+    blobby_upgrade_settings(&old);
+    assert(old.brightness == 100 && old.timeout == 0);
 }
 
 static void test_crates(void)
@@ -131,7 +158,7 @@ static void test_dev_scenarios(void)
         blobby_pet_t pet = blobby_dev_pet((blobby_dev_t)i);
         assert(blobby_valid(&pet));
         assert(pet.hatched == (i != BLOBBY_DEV_HATCH));
-        assert(pet.notes == 0 && !pet.sleeping);
+        assert(pet.notes == 0 && pet.sleeping == (i == BLOBBY_DEV_FULL_ASLEEP));
     }
     blobby_pet_t stinky = blobby_dev_pet(BLOBBY_DEV_STINKY), messy = blobby_dev_pet(BLOBBY_DEV_MESSY);
     assert(blobby_needs(&stinky) == BLOBBY_NEED_DIRTY && blobby_needs(&messy) == BLOBBY_NEED_MESSY);
@@ -258,6 +285,7 @@ int main(void)
 {
     test_care();
     test_unlocks();
+    test_sky_and_legacy_settings();
     test_crates();
     test_outfit_states();
 #ifdef CONFIG_BLOBBY_DEV_MODE

@@ -12,6 +12,27 @@
 
 ## Unreleased
 
+## v0.1.0-blobby - 2026-12-30
+
+- First Blobby firmware release for FoloToy AI Passport (Standard and Motion).
+  Hatch the VS Code chat pet, feed it tokens, and care for it offline. It
+  never dies.
+- Blobby roams between the window, desk, bean bag, toy, and rug. The sky
+  follows the local clock, and room decorations unlock as Blobby levels up.
+- Care wakes Blobby without making you toggle the lights first. Feed, bathe,
+  or play at full stats; a full snack costs nothing. Petting gets a pixel heart,
+  and activities have their own sound effects.
+- Read short Field Notes and try untimed AI quizzes to earn XP and tokens.
+  Open drops to collect looks, moves, emotes, and accessories.
+- Pick from four brightness levels, four screen-off settings, and two volume
+  levels. Wi-Fi can set the clock or export your save, but does not sync live
+  work stats. Existing Blobby saves are migrated when the app is updated
+  without overwriting its storage.
+- The battery indicator ignores invalid zero readings, and room-editor text
+  no longer overlaps.
+
+## Inherited upstream notes
+
 - Added the supplied 80-byte CW2017 profile for the specified 520 mAh cell, including content/update-flag checks, verified writes, the required restart sequence, and bounded SOC-readiness polling.
 
 - Expanded the environment bootstrap document: added Espressif's Git service mirror (`git.espressif.com.cn`) as the preferred mainland-China route for ESP-IDF v5.5.3 and its submodules, documented submodule long-wait/timeout handling, in-place repair, and the pinned-commit shallow fetch for large submodules such as `esp32-wifi-lib`, warned about stale per-repository Jihulab `insteadOf` residue, and added the official offline release archive as a last-resort fallback (learned from `esp-mosaico/esp-mosaico-vibe`).

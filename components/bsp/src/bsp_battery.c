@@ -240,6 +240,11 @@ int bsp_battery_soc(void) {
     return soc;
 }
 
+int bsp_battery_soc_checked(void) {
+    int soc = bsp_battery_soc();
+    return soc >= 0 && bsp_battery_mv() >= CW_MV_MIN_PLAUSIBLE ? soc : -1;
+}
+
 int bsp_battery_mv(void) {
     uint8_t b[2] = { 0 };
     if (cw_read(CW_REG_VCELL_H, b, 2) != 0) return -1;
