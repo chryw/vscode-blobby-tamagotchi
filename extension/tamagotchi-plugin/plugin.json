@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "blobby-tamagotchi",
+  "version": "0.1.0",
+  "description": "Play the Passport-style Blobby Tamagotchi in a Copilot canvas.",
+  "author": {
+    "name": "Cherry Wang"
+  },
+  "repository": "https://github.com/chryw/vscode-blobby-tamagotchi"
+}

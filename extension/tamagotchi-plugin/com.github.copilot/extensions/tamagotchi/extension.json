@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [{
+    "id": "chryw-blobby-tamagotchi",
+    "displayName": "Blobby Tamagotchi",
+    "description": "Open Blobby's playable Passport-style pixel room.",
+    "actions": [{
+      "name": "read_status",
+      "description": "Read the canvas pet's level and care status without changing the game."
+    }]
+  }],
+  "commands": [{
+    "name": "blobby-tamagotchi",
+    "description": "Open the Blobby Tamagotchi canvas."
+  }]
+}

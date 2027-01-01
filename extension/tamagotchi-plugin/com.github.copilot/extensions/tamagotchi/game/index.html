@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobby Tamagotchi</title>
+<link rel="stylesheet" href="game.css">
+<div id="startup" class="startup" role="status">Opening Blobby Tamagotchi…</div>
+<main class="game" hidden>
+    <section class="screen upper" id="upper" aria-label="Top screen: Blobby's room">
+        <div class="display" id="display">
+            <canvas id="room" width="240" height="320" role="img" aria-label="Blobby's pixel rooms"></canvas>
+            <div id="room-props" aria-label="Room objects" role="group"></div>
+            <button id="pet" type="button" aria-label="Pet Blobby"></button>
+        </div>
+        <div class="hud">
+            <nav class="room-nav" aria-label="Travel between rooms">
+                <button id="room-prev" class="tri" type="button" aria-label="Previous room"></button>
+                <span id="place">OFFICE</span>
+                <button id="room-next" class="tri flip" type="button" aria-label="Next room"></button>
+            </nav>
+            <button id="level" type="button" aria-label="Open Stats" disabled></button>
+        </div>
+    </section>
+    <div class="hinge" aria-hidden="true"></div>
+    <section class="screen lower" aria-label="Bottom screen: menus and details">
+        <header class="head"><h1 id="title" tabindex="-1">Pocket Menu</h1><button id="back" type="button" hidden>Menu</button></header>
+        <div class="tabs" id="tabs" hidden></div>
+        <div class="deck" id="deck" tabindex="-1"></div>
+        <nav class="foot" aria-label="Pages">
+            <button id="prev" type="button" aria-label="Previous page"></button><span id="page"></span><button id="next" type="button" aria-label="Next page"></button>
+        </nav>
+        <div class="caption-strip">
+            <p id="status" role="status">Entering the room…</p>
+            <p id="caption" aria-hidden="true" hidden></p>
+        </div>
+    </section>
+</main>
+<script src="assets/pet.cjs"></script>
+<script type="module" src="game.mjs"></script>
+</html>

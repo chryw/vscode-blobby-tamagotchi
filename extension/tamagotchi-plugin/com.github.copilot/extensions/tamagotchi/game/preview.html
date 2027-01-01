@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobby · Agents canvas prototype</title>
+<link rel="stylesheet" href="preview.css">
+<header><strong>Blobby / Tamagotchi</strong><span>Agents host fixture · the canvas runs the real plugin app</span></header>
+<div class="review">
+    <span>Agent desk</span>
+    <button data-scene="rest" aria-pressed="true">Idle</button>
+    <button data-scene="working" aria-pressed="false">Working</button>
+    <button data-scene="waiting" aria-pressed="false">Needs input</button>
+    <button data-scene="off" aria-pressed="false">Keep my background</button>
+</div>
+<main class="agents">
+    <aside class="sessions">
+        <p>＋ New Session</p>
+        <p>▧ Canvases</p>
+        <button data-open>◇ Customizations › Tamagotchi</button>
+        <h2>Sessions</h2>
+        <p class="active">Polish the release notes</p>
+        <p id="peer">○ Check release artifacts</p>
+    </aside>
+    <section class="chat" data-scene="rest" aria-label="Agents session">
+        <h2>Polish the release notes</h2>
+        <article>
+            <p class="request">Could you check the release notes for anything users might miss?</p>
+            <p>I’d put the migration step under Upgrading, where existing installs will see it.</p>
+        </article>
+        <div class="input">
+            <button id="native" type="button" aria-label="Native Blobby" aria-haspopup="menu" aria-expanded="false">
+                <img src="assets/native-sample.png" alt="">
+            </button>
+            <div id="pet-menu" role="menu" aria-label="Native Blobby" hidden>
+                <button data-open role="menuitem">Blobby Tamagotchi</button>
+                <hr>
+                <button role="menuitem" disabled>Achievements…</button>
+                <button role="menuitem" disabled>Change Color</button>
+            </div>
+            <form>
+                <input aria-label="Chat with Copilot" placeholder="Try /blobby-tamagotchi">
+                <button type="submit" aria-label="Send">↑</button>
+            </form>
+        </div>
+    </section>
+    <section id="side" aria-label="Tamagotchi canvas" hidden>
+        <h2>Tamagotchi <button id="close" aria-label="Close canvas">×</button></h2>
+        <iframe title="Playable Blobby Tamagotchi" src="/"></iframe>
+    </section>
+    <nav aria-label="Right activity bar"><button data-open aria-label="Open Blobby Tamagotchi canvas" title="Blobby Tamagotchi">▧</button></nav>
+</main>
+<p class="hint">Right-click Blobby or press Shift+F10, type <code>/blobby-tamagotchi</code>, or use the canvas button. The docked pet leaves when the canvas opens and returns when it closes. This handoff and the native look are simulated.</p>
+<script type="module" src="preview.mjs"></script>
+</html>

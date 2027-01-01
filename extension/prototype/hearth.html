@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobby · Hearth &amp; Home</title>
+<style>
+@font-face{font-family:Pixel;src:url(/assets/fonts/VT323-Regular.ttf);font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:13px/1.45 system-ui,sans-serif;background:#13171d;color:#e7e5df}
+body{margin:0}
+[hidden]{display:none!important}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #f8c480;outline-offset:-2px}
+.study{max-width:1500px;margin:auto;padding:20px clamp(10px,3vw,40px)}
+.intro{display:flex;gap:14px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.intro h1{font-size:28px;margin:0;letter-spacing:-.04em}.intro p{margin:0;color:#bac0cb}
+.intro small{color:#9cbdac;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools :is(button,select){background:#202730;border:1px solid #43505d;border-radius:4px;padding:4px 7px}
+.shell{display:grid;grid-template-columns:155px minmax(0,1fr) 320px;grid-template-rows:32px minmax(0,1fr);height:clamp(555px,76vh,820px);border:1px solid #373e48;border-radius:8px;overflow:hidden;background:#1e242d}
+.shell.wide{grid-template-columns:155px minmax(0,1fr) min(48%,560px)}
+.shell.max{grid-template-columns:1fr}.shell.max :is(.rail,.chat){display:none}
+.bar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-bottom:1px solid #3b4249;color:#bbc3ce}
+.rail{padding:12px;color:#bec5ce}.rail p{margin:0 0 9px}.rail small{display:block;margin:18px 0 8px;color:#929ca9;letter-spacing:.1em}
+.chosen{background:#343e48;border-radius:4px;padding:4px 6px;color:#fff}
+.chat{display:grid;grid-template-rows:36px 1fr auto;min-width:0;padding:0 12px 12px;border:1px solid #3b4249;border-radius:7px 7px 0 0;
+  background:#1f1f1f url(/blobby-hearth.webp) no-repeat center bottom/auto}
+.chat[data-layout=repeat]{background-repeat:repeat;background-position:left top}
+.chat[data-motion=still]{background-image:url(/blobby-hearth-still.webp)}
+.chat-title{font-weight:600;align-self:center}
+.messages{max-width:600px;width:100%;margin:8px auto;overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.messages p{margin:0;padding:8px 10px;border-radius:6px;background:#2b2b2b;width:100%}
+.messages .request{width:fit-content;max-width:94%;align-self:flex-end;background:#3c4550}
+.trace{color:#bfc7d0;font-size:12px}
+.composer{position:relative;max-width:600px;width:100%;margin:auto;background:#282f39;border:1px solid #626b77;border-radius:7px;padding:10px}
+.composer img{position:absolute;right:24px;bottom:100%;width:40px;image-rendering:pixelated}
+.composer input{width:100%;border:0;background:transparent;color:#f2f0eb;font:inherit}.composer div{padding-top:8px;color:#aeb9c7;font-size:12px}
+.shell iframe{width:100%;height:100%;border:0;border-left:1px solid #3b4249}
+.notes{color:#b6bfca;margin:10px 0 0}
+@media(max-width:900px){.shell,.shell.wide{grid-template-columns:minmax(0,1fr) min(48%,320px)}.rail{display:none}}
+@media(max-width:550px){.shell,.shell.wide{grid-template-columns:minmax(0,1fr)}.chat{display:none}}
+@media(prefers-reduced-motion:reduce){.chat{background-image:url(/blobby-hearth-still.webp)}}
+
+.game{--edge:#65776e;--ink:#172323;--gold:#f2c084;--mint:#c7e0bc;
+  width:min(100%,620px);height:100dvh;margin:auto;overflow:hidden;padding:clamp(5px,2vw,14px);
+  display:grid;grid-template-rows:minmax(0,1fr) 8px minmax(0,1.35fr);font:clamp(18px,6.8vw,24px)/.95 Pixel,monospace}
+.screen{min-width:0;min-height:0;background:var(--ink);border:2px solid var(--edge);box-shadow:inset 0 0 0 2px #0f191a}
+.upper{position:relative;isolation:isolate;overflow:hidden;background:#252d3b url(/hearth-office.png) center 65%/cover no-repeat;image-rendering:pixelated}
+.upper[data-wall=seafoam]::before{content:"";position:absolute;inset:0;background:#4e9673;mix-blend-mode:color;opacity:.42;pointer-events:none}
+.upper[data-away=true]{background-image:url(/blobby-hearth-still.webp)}
+.hud{position:absolute;inset:6px 6px auto;display:flex;justify-content:space-between;gap:3px;color:var(--mint)}
+.hud span{background:#172323;padding:3px 5px;border-bottom:2px solid #536760;font-size:.82em}
+.pet{position:absolute;bottom:13%;left:50%;transform:translateX(-50%);padding:0;background:none;border:0;line-height:0}
+.pet img{width:clamp(46px,21vw,80px);image-rendering:pixelated}
+.hinge{align-self:center;justify-self:center;width:18%;height:2px;background:#43554f}
+.lower{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:5px;padding:6px;color:var(--mint)}
+.lower h1{margin:0;color:#f3e5b9;font-weight:normal;font-size:1em}
+.screen-head{display:flex;justify-content:space-between;align-items:center;min-width:0;gap:4px}
+.screen-head button,.foot button{min-height:24px;padding:2px 6px}
+.deck{min-width:0;min-height:0;display:grid;gap:4px;align-content:stretch}
+.tiles{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.game button:not(.pet){border:1px solid #536b61;border-top:2px solid #748d75;border-bottom:3px solid #263e39;background:#304641;color:#e4efd2}
+.game button:not(.pet):hover,.game button[data-selected=true]{background:#455b49;color:#fff0ba}
+.game button:disabled{opacity:.48;cursor:default}
+.tile{display:grid;place-content:center;justify-items:center;gap:3px;min-width:0;padding:2px;line-height:.88;text-align:center}
+.tile img{width:clamp(16px,8vw,28px);image-rendering:pixelated;filter:brightness(0) invert(.9) sepia(.22)}
+.tile small{font-size:.72em;color:var(--gold)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:.88em;min-height:24px}
+.foot span{white-space:nowrap}
+.status{margin:0;border-top:1px solid #3c5249;padding-top:3px;font-size:.77em;color:#f1c28e;min-height:1.1em}
+.readout{grid-column:1/-1;width:100%;font-size:.9em;display:grid;align-content:space-evenly;gap:3px}
+.map{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));background:linear-gradient(#4f5240,#4f5240) center/2px 60% no-repeat}
+.map .tile:first-child{grid-column:1/-1;justify-self:center;width:55%}
+.readout p{margin:0}.stat{display:grid;grid-template-columns:5ch 1fr 3ch;align-items:center;gap:6px}
+meter{width:100%;height:11px;accent-color:#94b781}
+@media(max-height:480px){.game{grid-template-rows:minmax(0,1fr) 4px minmax(0,1.65fr);padding:4px;font-size:18px}.tile img{width:16px}.lower{gap:3px;padding:4px}}
+</style>
+<body>
+<main class="study" id="study" hidden>
+    <header class="intro">
+        <div><small>Agents design study 09 / local fixture</small><h1>Blobby: Hearth &amp; Home</h1><p>A quiet common room for work. A two-screen game next door.</p></div>
+        <div class="tools">
+            <label>Canvas size <select id="size"><option value="">Narrow</option><option value="wide">Wide</option><option value="max">Maximized</option></select></label>
+            <label>Background <select id="layout"><option value="bottom">Bottom, native size</option><option value="repeat">Repeat (VS Code default)</option></select></label>
+            <label><input id="still" type="checkbox"> Still frame</label>
+        </div>
+    </header>
+    <section class="shell" id="shell" aria-label="Agents window design fixture">
+        <header class="bar"><span>‹ &nbsp; ›</span><span>blobby-workroom</span><span>Agents &nbsp; ⋯</span></header>
+        <aside class="rail"><p>＋ New Session</p><p>Canvases</p><p>Customizations</p><small>SESSIONS</small><p class="chosen">Polish release notes</p><p>✓ Check the upgrade</p></aside>
+        <section class="chat" id="chat">
+            <header class="chat-title">Polish release notes</header>
+            <div class="messages">
+                <p class="request">Could you check the release notes for anything users might miss?</p>
+                <p class="trace">✓ Read release notes and the upgrade guide</p>
+                <p>The migration step is easy to miss. I’d put it under <strong>Upgrading</strong> and link to the guide from the first paragraph.</p>
+                <p class="request">Yes, and call out the changed default.</p>
+                <p>Done. The new default is next to the migration step, with a short example for existing installs.</p>
+            </div>
+            <div class="composer"><img src="/native-sample.png" alt=""><input aria-label="Chat with Copilot" placeholder="Ask a follow-up"><div>＋ &nbsp; Agent</div></div>
+        </section>
+        <iframe title="Blobby dual-screen design" id="demo"></iframe>
+    </section>
+    <p class="notes">Try <strong>Closet</strong>, then page through looks. The office stays visible while you browse. The room and chat are a design fixture; game changes reset on reload.</p>
+</main>
+<main class="game" id="game" hidden>
+    <section class="screen upper" id="upper" aria-label="Upper screen: Blobby's office">
+        <div class="hud"><span id="location">OFFICE</span><span id="level">LV 04 · 12 T</span></div>
+        <button class="pet" id="pet" aria-label="Pat Blobby"><img src="/native-sample.png" alt=""></button>
+    </section>
+    <div class="hinge" aria-hidden="true"></div>
+    <section class="screen lower" aria-label="Lower screen: game menus and details">
+        <header class="screen-head"><h1 id="title" tabindex="-1">POCKET MENU</h1><button id="back" hidden>Menu</button></header>
+        <div class="deck" id="deck"></div>
+        <nav class="foot" aria-label="Selection pages">
+            <button id="prev" aria-label="Previous page">◀</button><span id="page"></span><button id="next" aria-label="Next page">▶</button>
+        </nav>
+        <p class="status" id="status" role="status">Blobby is home.</p>
+    </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+if (!location.search) {
+    $('study').hidden = false;
+    $('demo').src = 'http://127.0.0.1:4193/';
+    $('size').onchange = event => $('shell').className = `shell ${event.target.value}`;
+    $('layout').onchange = event => $('chat').dataset.layout = event.target.value;
+    $('still').onchange = event => $('chat').dataset.motion = event.target.checked ? 'still' : '';
+} else {
+    $('game').hidden = false;
+    const categories = [
+        ['Care', 'heart'], ['Closet', 'shirt'], ['Room', 'sofa'],
+        ['Map', 'home'], ['Field Notes', 'book-open'], ['Stats', 'chart-bar-big'],
+    ];
+    const pages = {
+        Care: [[['Pat','heart'],['Feed','cookie'],['Play','gamepad'],['Bath','waves']],
+            [['Clean','brush-cleaning'],['Patch','briefcase-medical'],['Lights','lightbulb'],['Drops','gift']]],
+        Closet: [[['Mint','colors-swatch'],['Peach','colors-swatch'],['Lilac','colors-swatch'],['Sky','colors-swatch']],
+            [['Baseball Cap','hard-hat'],['Crown','crown','Locked'],['Wink','smile'],['Bounce','human-arms-up']]],
+        Room: [[['Midnight','sliders'],['Seafoam','sliders'],['Warm oak','sofa'],['Smoked planks','sofa']],
+            [['Fern','home'],['Lime in Clay','home'],['Brick','sliders'],['Sea Glass','sliders']]],
+        Map: [[['Office','laptop-minimal'],['Reading Nook','book-open'],['Glasshouse','home']]],
+        'Field Notes': [[['Tiny habits','book-open'],['Work signals','book-open'],['Room cues','book-open'],['Portable saves','book-open']]],
+        Stats: [[]],
+    };
+    const details = {
+        'Tiny habits': ['Care fits between tasks. A pat earns progress without leaving the room.', 'When you return, look for a cue before picking a care action.'],
+        'Work signals': ['A blue lamp means an agent is working. Amber means a session needs input.', 'The lamp needs a status, not the contents of a session.'],
+        'Room cues': ['A dusty floor is a reminder to clean. A closed eye means Blobby is asleep.'],
+        'Portable saves': ['Pack the chosen color, outfit and decor. Each device draws them its own way.'],
+    };
+    const selected = new Set(['Mint', 'Midnight', 'Warm oak', 'Fern', 'Brick']);
+    const palettes = { Mint: 0, Peach: 210, Lilac: 100, Sky: 33 };
+    const alternatives = [['Mint','Peach','Lilac','Sky'],['Midnight','Seafoam'],['Warm oak','Smoked planks'],['Fern','Lime in Clay'],['Brick','Sea Glass']];
+    let view = '', index = 0, note = '', place = 'Office', joy = 72;
+    function tile([label, icon, detail], action) {
+        const b = document.createElement('button');
+        b.className = 'tile';
+        const img = document.createElement('img');
+        img.src = `/assets/icons/${icon}.png`;
+        img.alt = '';
+        const name = document.createElement('span');
+        name.textContent = label;
+        b.append(img, name);
+        if (detail) {
+            const sub = document.createElement('small');
+            sub.textContent = detail;
+            b.append(sub);
+            b.disabled = true;
+        }
+        if (selected.has(label) || view === 'Map' && label === place) {
+            b.dataset.selected = true;
+            b.setAttribute('aria-pressed', 'true');
+        }
+        b.onclick = action;
+        return b;
+    }
+    function choose(label) {
+        if (!view) {
+            view = label;
+            index = 0;
+            render(true);
+        } else if (view === 'Map') {
+            place = label;
+            $('location').textContent = place.toUpperCase();
+            $('pet').hidden = place !== 'Office';
+            $('upper').dataset.away = place !== 'Office';
+            $('status').textContent = place === 'Office' ? 'Blobby is home.' : `Visiting ${place}.`;
+            render();
+        } else if (view === 'Field Notes') {
+            note = label;
+            index = 0;
+            render(true);
+        } else if (view === 'Care') {
+            if (label === 'Pat') joy = Math.min(100, joy + 4);
+            if (label === 'Lights') $('upper').style.filter = $('upper').style.filter ? '' : 'brightness(.58)';
+            $('status').textContent = label === 'Pat' ? 'Blobby feels loved.' : `${label} preview.`;
+        } else {
+            const group = alternatives.find(items => items.includes(label));
+            if (group) group.forEach(item => selected.delete(item));
+            selected.add(label);
+            if (label in palettes) $('pet').style.filter = `hue-rotate(${palettes[label]}deg)`;
+            if (label === 'Seafoam' || label === 'Midnight') $('upper').dataset.wall = label.toLowerCase();
+            $('status').textContent = `${label} selected.`;
+            render();
+        }
+    }
+    function render(focusTitle = false) {
+        const deck = $('deck');
+        const focused = [...deck.children].indexOf(document.activeElement);
+        deck.replaceChildren();
+        const count = note ? details[note].length : view ? pages[view].length : 1;
+        $('title').textContent = (note || view || 'Pocket menu').toUpperCase();
+        $('back').hidden = !view;
+        $('back').textContent = note ? 'Back' : 'Menu';
+        $('page').textContent = count > 1 ? `${index + 1} / ${count}` : view === 'Map' ? 'HOUSE' : view ? '●' : 'SELECT';
+        $('prev').style.visibility = $('next').style.visibility = count > 1 ? '' : 'hidden';
+        $('prev').disabled = index === 0;
+        $('next').disabled = index === count - 1;
+        deck.className = `deck ${!view ? 'tiles' : view === 'Map' ? 'map' : 'cards'}`;
+        if (note || view === 'Stats') {
+            const readout = document.createElement('div');
+            readout.className = 'readout';
+            if (note) readout.textContent = details[note][index];
+            else for (const [name, value] of [['Fuel',80],['Vibes',joy],['Energy',64],['Tidy',88],['Clean',76]]) {
+                const row = document.createElement('div');
+                row.className = 'stat';
+                const meter = document.createElement('meter');
+                meter.max = 100;
+                meter.value = value;
+                meter.setAttribute('aria-label', name);
+                row.append(name, meter, String(value));
+                readout.append(row);
+            }
+            deck.append(readout);
+        } else for (const item of view ? pages[view][index] : categories) deck.append(tile(item, () => choose(item[0])));
+        if (focusTitle) $('title').focus();
+        else if (focused !== -1) deck.children[focused]?.focus();
+    }
+    $('pet').onclick = () => { joy = Math.min(100, joy + 4); $('status').textContent = 'Blobby feels loved.'; if (view === 'Stats') render(); };
+    $('back').onclick = () => { if (note) note = ''; else view = ''; index = 0; render(true); };
+    $('prev').onclick = () => { index--; render(); ($('prev').disabled ? $('next') : $('prev')).focus(); };
+    $('next').onclick = () => { index++; render(); ($('next').disabled ? $('prev') : $('next')).focus(); };
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && view) { event.preventDefault(); $('back').click(); }
+    });
+    render();
+}
+</script>
+</body>
+</html>

@@ -1,18 +1,84 @@
 {
   "name": "blobby-bridge",
-  "displayName": "Blobby Bridge",
-  "description": "Preview work stats and export Blobby saves.",
+  "publisher": "chryw",
+  "displayName": "Blobby Tamagotchi Bridge",
+  "description": "Bring Blobby Tamagotchi's rooms into VS Code as a chat background and ambient panel, in your theme colors.",
   "version": "0.1.0",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
   "extensionKind": ["ui"],
+  "capabilities": { "agentsWindow": { "supported": true } },
+  "activationEvents": ["onStartupFinished"],
   "main": "./extension.cjs",
-  "scripts": { "test": "node --test" },
+  "scripts": { "test": "node --test", "prototype": "node prototype/serve.cjs" },
   "dependencies": { "ws": "^8.18.3" },
   "contributes": {
+    "themes": [
+      { "label": "Blobby Tamagotchi", "uiTheme": "vs-dark", "path": "./blobby-house-color-theme.json" }
+    ],
     "commands": [
-      { "command": "blobby.preview", "title": "Blobby: Preview Work Stats" },
-      { "command": "blobby.exportSave", "title": "Blobby: Export Save to GitHub" }
-    ]
+      { "command": "blobby.workspace", "title": "Blobby Tamagotchi: Workspace Appearance..." }
+    ],
+    "viewsContainers": {
+      "panel": [{ "id": "blobby-house", "title": "Blobby Tamagotchi", "icon": "blobby.svg" }]
+    },
+    "views": {
+      "blobby-house": [{ "id": "blobby.ambientView", "name": "Ambient", "type": "webview", "when": "blobby.ambient.on" }]
+    },
+    "configuration": {
+      "title": "Blobby Tamagotchi",
+      "properties": {
+        "blobby.library.feeds": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^https://" },
+          "default": ["https://code.visualstudio.com/feed.xml"],
+          "markdownDescription": "RSS or Atom feeds (`https://` URLs) for the Library news and release notes. The default VS Code feed carries both the blog and the release notes. Blobby keeps each headline's title, link, feed name and date, and checks the feeds every 6 hours. Choose feeds from Blobby Tamagotchi's Settings > Connections, or leave the list empty to clear the shelf."
+        },
+        "blobby.library.learnFeeds": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^https://" },
+          "default": ["https://www.youtube.com/feeds/videos.xml?channel_id=UCs5Y5_7XK8HLDX0SLNwkd3w"],
+          "markdownDescription": "RSS or Atom feeds (`https://` URLs) for the Library's learning shelf: videos, tutorials and docs updates. The default is the VS Code YouTube channel. Checked every 6 hours. Choose feeds from Blobby Tamagotchi's Settings > Connections, or leave the list empty to clear the shelf."
+        },
+        "blobby.patio.repo": {
+          "type": "string",
+          "default": "microsoft/vscode",
+          "pattern": "^(?:[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})?$",
+          "patternErrorMessage": "Use owner/name, for example microsoft/vscode, or leave empty.",
+          "markdownDescription": "Default repository for Test searches without a `repo:`, `org:` or `user:` qualifier. Leave empty to run those searches without a repository filter."
+        },
+        "blobby.patio.queries": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": ["name", "query"],
+            "properties": {
+              "name": { "type": "string", "description": "Label shown on the Office test board." },
+              "query": { "type": "string", "description": "GitHub issue or pull request search. Use keywords, check status, or any of your team's labels." }
+            }
+          },
+          "default": [
+            { "name": "Failing checks", "query": "is:pr is:open status:failure" },
+            { "name": "Pending checks", "query": "is:pr is:open status:pending" },
+            { "name": "Open bugs", "query": "is:issue is:open label:bug" }
+          ],
+          "markdownDescription": "Named GitHub searches for the Office test board. For example, `org:my-team is:pr is:open status:failure` tracks failing checks across an organization; `repo:team/app repo:team/sdk is:issue is:open regression in:title` finds issues across two repositories without a label. A search with its own `repo:`, `org:` or `user:` scope overrides #blobby.patio.repo#. Leave the list empty to clear the board. Results refresh every 30 minutes."
+        },
+        "blobby.patio.weatherLocation": {
+          "type": "string",
+          "default": "",
+          "maxLength": 80,
+          "markdownDescription": "Patio weather location: a ZIP or postal code (`98052`), a city (`Seattle`), or a place with its region and country (`Redmond, Washington, US`). Choose it from Blobby Tamagotchi's Settings > Connections > Weather to pick from matching places. Blobby finds the place with [Open-Meteo](https://open-meteo.com) geocoding and asks Open-Meteo for the current weather every 30 minutes, with the coordinates rounded to 2 decimal places. Empty turns Patio weather off."
+        },
+        "blobby.patio.temperatureUnit": {
+          "type": "string",
+          "enum": ["celsius", "fahrenheit"],
+          "enumDescriptions": ["Degrees Celsius.", "Degrees Fahrenheit."],
+          "default": "celsius",
+          "markdownDescription": "Unit for the Patio thermometer."
+        }
+      }
+    }
   }
 }

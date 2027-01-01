@@ -12,3 +12,4 @@ managed_components/
 /.agents/skills/passport-device-test
 /.agents/skills/passport-debug
 /extension/node_modules/
+/extension/tamagotchi-plugin/com.github.copilot/extensions/tamagotchi/game/assets/

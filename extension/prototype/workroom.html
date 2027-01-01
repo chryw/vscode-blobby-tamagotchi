@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobby’s workroom · design study</title>
+<style>
+  *{box-sizing:border-box}
+  :root{color-scheme:dark;font:14px/1.5 system-ui,sans-serif;background:#101216;color:#eef1f4}
+  body{margin:0}
+  main{max-width:1536px;margin:auto;padding:clamp(16px,3vw,44px)}
+  h1,h2,h3,p{margin:0} h1{font-size:clamp(28px,4vw,46px);letter-spacing:-.045em;line-height:1.1} h2{font-size:20px} h3{font-size:14px}
+  small,.muted{color:#acb8c5} .eyebrow{color:#a5d6bc;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+  header p{margin-top:8px;max-width:80ch} header .eyebrow{margin-bottom:7px}
+  button{font:inherit;color:inherit;cursor:pointer;border:1px solid #3b4350;border-radius:6px;background:#20252e;padding:6px 10px}
+  button:disabled{cursor:default;opacity:.55}
+  button[aria-pressed=true]{background:#263f37;border-color:#659981;color:#e2faeb}
+  :focus-visible{outline:2px solid #87c9ff;outline-offset:2px}
+  kbd{font:11px ui-monospace,monospace;border:1px solid #4a5260;border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#1c2027}
+  .controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}
+  .controls small{margin-right:2px}.controls button{font-size:12px}
+  .controls+.controls{margin-top:0}
+  #caption{min-height:3em;color:#bac8d7;margin-bottom:10px;max-width:110ch}
+  .showcase{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}
+  .tag{margin-bottom:6px;display:block;color:#b6c2d1;font-size:11px}
+  .i{display:inline-block;width:16px;height:16px;flex:none;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;vertical-align:-3px}
+
+  /* Agents window fixture */
+  .window{border:1px solid #404953;border-radius:9px;overflow:hidden;background:#181a1d;container-type:inline-size}
+  .titlebar{display:grid;grid-template-columns:1fr minmax(0,1.7fr) 1fr;align-items:center;gap:8px;height:35px;padding:0 9px;background:#191b1e;border-bottom:1px solid #34373e;font-size:11px;color:#c4c8cf}
+  .command{text-align:center;border:1px solid #393e44;border-radius:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#22252a}
+  .right{text-align:right}
+  .layout{display:grid;grid-template-columns:clamp(130px,18cqw,210px) minmax(0,1fr) auto auto}
+  .rail{padding:8px 6px;background:#191b1e;border-right:1px solid #31353d;font-size:11px}
+  .rail-item{padding:4px 7px;white-space:nowrap}.rail-head{margin-top:12px;color:#abb5bf;font-size:10px}
+  .row{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 15px;min-width:0}.row span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row.selected{background:#30353c;border-radius:4px}.amber{color:#ffce86}
+  .session{position:relative;isolation:isolate;display:grid;grid-template-rows:34px minmax(0,1fr) auto;min-height:520px;overflow:hidden}
+  .tab{display:flex;align-items:center;justify-content:space-between;background:#191b1e;border-bottom:1px solid #3a404a;padding:0 10px;font-size:12px;z-index:1}
+  .room{position:absolute;inset:34px 0 0;width:100%;height:calc(100% - 34px);pointer-events:none;z-index:-1}
+  .chat{overflow:auto;min-height:0;max-height:340px;padding:16px 12px 10px}
+  .chat-inner,.compose{width:min(100%,620px);margin-inline:auto}
+  .request{width:fit-content;max-width:92%;margin:0 0 14px auto;padding:9px 12px;border:1px solid #454d57;border-radius:8px;background:#292e36;font-size:12px}
+  .response{padding:10px 12px;background:#191e26ee;border:1px solid #39414a;border-radius:7px;font-size:12px}
+  .response p+p{margin-top:7px}.trace{font-size:11px;color:#b0bdc9}
+  .dock-row{position:relative;padding:40px 12px 12px}
+  .compose{position:relative;background:#202328;border:1px solid #4a505a;border-radius:9px;padding:8px 9px}
+  textarea{display:block;resize:none;width:100%;min-height:34px;padding:2px;background:transparent;border:0;color:inherit;font:inherit;font-size:12px}
+  textarea::placeholder{color:#b4beca}
+  .compose-tools{display:flex;justify-content:space-between;color:#c4cdd8;font-size:11px}
+  .cue{display:flex;align-items:center;gap:6px;position:absolute;bottom:calc(100% + 5px);left:0;font-size:11px;background:#282d35;padding:3px 7px;border-color:#a78051;color:#ffdea6;z-index:3}
+  .cue[hidden]{display:none}
+  .tools{grid-column:4;grid-row:1;width:32px;display:flex;align-items:center;flex-direction:column;gap:5px;padding-top:6px;background:#191b1e;border-left:1px solid #373b42}
+  .tools button{width:26px;height:25px;padding:0;color:#aeb9c7;border-color:transparent;background:transparent;display:grid;place-items:center}
+  .tools button[aria-pressed=true]{background:#2c3440;border-color:#4d5a6a;color:#e8eef5}
+  .bar{color:#bac6d1;border-top:1px solid #31353d;background:#1b1d20;font-size:10px;padding:2px 8px}
+  .window[data-room="on"] :is(.rail,.tools,.bar){background-color:#1c252e}
+  .window[data-room="on"] .titlebar{background:#202b35}
+  .window[data-room="off"] .room,.window[data-compact="true"] .room{display:none}
+  .window[data-compact="true"]{max-width:660px}
+  .window[data-compact="true"] .layout{grid-template-columns:36px minmax(0,1fr) auto 32px}
+  .window[data-compact="true"] .rail-item{overflow:hidden;width:25px;padding-inline:4px}
+  .window[data-compact="true"] .rail-details{display:none}
+
+  /* The one native pet */
+  .pet{position:absolute;height:48px;width:48px;padding:0;border:0;background:transparent no-repeat;image-rendering:pixelated;cursor:grab;touch-action:none;z-index:4;translate:-50% -100%}
+  .pet[data-dragging="true"]{cursor:grabbing;z-index:6}
+  .pet:is([data-where="outbound"],[data-where="returning"]){pointer-events:none}
+  .pet-fx{position:absolute;pointer-events:none;z-index:5;translate:-50% -100%;font-size:11px;white-space:nowrap}
+  .bubble{background:#232a33;border:1px solid #4f5d6c;border-radius:6px;padding:1px 7px;color:#f3f7fb}
+  .bubble[hidden],.stink[hidden]{display:none}
+  .stink{position:absolute;pointer-events:none;z-index:5;translate:-50% -100%;image-rendering:pixelated}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media (prefers-reduced-motion:no-preference){.bubble{animation:rise 1.6s ease-out both}}
+  @keyframes rise{0%{opacity:0;transform:translateY(4px)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+
+  /* Context menu: proposed Blobby group above native items */
+  .menu{position:fixed;z-index:20;min-width:200px;padding:4px;background:#202225;border:1px solid #3d4249;border-radius:7px;box-shadow:0 8px 30px #0009;font-size:12px}
+  .menu[hidden]{display:none}
+  .menu button{display:flex;justify-content:space-between;gap:16px;width:100%;text-align:left;background:none;border:0;border-radius:4px;padding:3px 10px}
+  .menu button:is(:hover,:focus):not(:disabled){background:#04395e;outline:1px solid #2b79b8}
+  .menu button span:last-child{color:#9aa7b4}
+  .menu hr{border:0;border-top:1px solid #3a3f46;margin:4px 0}
+  .menu .native{color:#c8ced5}
+  .menu-tag{font-size:10px;color:#8fa0b1;padding:2px 10px 0;letter-spacing:.06em;text-transform:uppercase}
+
+  /* Session Details: Blobby Workroom view */
+  .details{grid-column:3;grid-row:1;min-width:0;width:clamp(210px,27cqw,300px);background:#1e2329;border-left:1px solid #3c4755;font-size:12px;display:flex;flex-direction:column}
+  .details[hidden]{display:none}
+  .details-head{display:flex;align-items:center;gap:4px;height:34px;padding:0 6px 0 10px;border-bottom:1px solid #353d47;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#c0cad4}
+  .details-head h3{flex:1;font-size:11px;font-weight:600}
+  .details-head button{border:0;background:transparent;padding:2px 5px}
+  .details-body{padding:8px 10px 12px;overflow:auto;max-height:470px}
+  .crumb{display:flex;align-items:center;gap:4px;margin:0 0 8px}
+  .crumb button{border:0;background:transparent;padding:2px 4px;color:#8fc1ff}
+  .crumb h4{margin:0;font-size:13px;flex:1}
+  .crumb small{font-size:11px}
+  .summary{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-bottom:8px}
+  .summary strong{font-size:13px}
+  .xp{grid-column:1/-1;height:5px;background:#2a323c;border-radius:3px;overflow:hidden}.xp div{height:100%;background:#569cd6}
+  .needs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
+  .need{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:9px;background:#3a2f22;color:#ffd99b;font-size:11px}
+  .need.ok{background:#21352b;color:#b6e5c7}
+  .list{list-style:none;margin:0;padding:0}
+  .list button,.list .item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:4px;background:transparent;padding:4px 6px}
+  .list button:hover:not(:disabled){background:#2a313a}
+  .list .meta{margin-left:auto;color:#9fb0c0;font-size:11px;white-space:nowrap}
+  .list .badge{margin-left:auto;background:#0e639c;color:#fff;border-radius:9px;padding:0 6px;font-size:10px}
+  .list .on{color:#e2faeb;background:#263f37}
+  .sep{height:1px;background:#353d47;margin:5px 2px}
+  .strip{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 8px;border-bottom:1px solid #353d47}
+  .strip button{border:0;border-radius:0;background:transparent;padding:3px 6px;color:#aab6c2;font-size:11px}
+  .strip button[aria-pressed=true]{color:#fff;background:transparent;box-shadow:inset 0 -2px #569cd6}
+  .bars{display:grid;grid-template-columns:auto 1fr 64px 24px;gap:5px 6px;align-items:center;margin:6px 0 10px}
+  .meter{height:7px;background:#2a323c;border-radius:3px;overflow:hidden}.meter div{height:100%}
+  .num{text-align:right;color:#c9d3dd}
+  .note{border-left:2px solid #569cd6;padding:4px 8px;margin:6px 0;background:#232a33;color:#d5dde5}
+  .result{min-height:1.5em;margin:-2px 0 6px;color:#b6e5c7}
+  .result.no{color:#ffd99b}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{text-align:left;padding:3px 4px;border-bottom:1px solid #313942;vertical-align:top}
+  th{color:#9fb0c0;font-weight:500}
+
+  /* Passport companion */
+  .device{background:#181d24;border:1px solid #353e49;border-radius:9px;padding:11px}
+  .device-shell{margin:4px auto 10px;background:#e6dfca;color:#272821;border-radius:19px;width:158px;padding:12px 9px 9px;text-align:center}
+  .device-shell small{display:block;font-size:8px;font-weight:bold;letter-spacing:.12em;color:#47463e}
+  .device img{width:100%;margin-top:5px;border-radius:10px;display:block;image-rendering:pixelated}
+  .keys{font-size:10px;letter-spacing:.4em;color:#625c4d;margin-top:4px}
+  .device p{font-size:12px;color:#b8c4d2;margin-bottom:8px}
+  .device button{font-size:12px;width:100%;margin-top:6px}
+
+  .flow{margin-top:22px}
+  .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
+  .card{background:#1b222b;border:1px solid #384451;border-radius:8px;padding:11px}
+  .card ul{margin:6px 0 0;padding-left:16px;color:#bac7d6;font-size:12px}
+  details{border-top:1px solid #39424d;padding:9px 0} summary{cursor:pointer}
+  details p{margin-top:5px;color:#bac7d6;font-size:12px;max-width:110ch}
+  @media(max-width:980px){.showcase{grid-template-columns:1fr}.device-shell{float:left;margin:0 12px 0 0;width:110px}.device{min-height:180px}.device button{width:auto}.cards{grid-template-columns:1fr}}
+  @media(max-width:620px){
+    .layout,.window[data-compact="true"] .layout{grid-template-columns:36px minmax(0,1fr) 32px}
+    .tools{grid-column:3}.details{grid-column:2;grid-row:2;width:auto;border-top:1px solid #3c4755}
+    .rail-item{overflow:hidden;width:25px;padding-inline:4px}.rail-details,.room{display:none}
+  }
+</style>
+<main>
+  <header>
+    <p class="eyebrow">Blobby / Interaction study 05</p>
+    <h1>Blobby’s workroom</h1>
+    <p class="muted">One Blobby, one world. In VS Code, you play with the native pet directly: <strong>click</strong> to Pat, <strong>press and hold</strong> to Hug, <strong>drag</strong> it onto the bean bag, and <strong>right-click</strong> for care. The Workroom panel uses the Passport’s menu, terms and care rules, styled for VS Code.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Scenarios">
+    <small>Scenario</small>
+    <button data-scenario="arrive">Open Agents</button>
+    <button data-scenario="working">Agent working</button>
+    <button data-scenario="waiting">Another session needs you</button>
+    <button data-scenario="away">Step away</button>
+  </div>
+  <div class="controls" role="group" aria-label="Review controls, not product settings">
+    <small>Review</small>
+    <button id="time">3 hours pass</button>
+    <button id="room-toggle" aria-pressed="false">Room off</button>
+    <button id="compact" aria-pressed="false">Compact window</button>
+    <button id="motion" aria-pressed="false">Reduce motion</button>
+  </div>
+  <p id="caption" role="status"></p>
+
+  <div class="showcase">
+    <section aria-label="Agents window interaction fixture">
+      <small class="tag">VS CODE AGENTS · layout from installed Insiders · synthetic chats, simulated host events, real Blobby sprites</small>
+      <div class="window" id="window" data-room="on">
+        <div class="titlebar"><span aria-hidden="true">☰　◧</span><p class="command">‹　›　workroom-demo　⑂ demo/agent-work</p><span class="right">Create PR　⋯</span></div>
+        <div class="layout">
+          <aside class="rail" aria-label="Sessions navigation">
+            <div class="rail-item">＋　New Session</div>
+            <div class="rail-item">◷　Automations</div>
+            <div class="rail-item">▧　Canvases</div>
+            <div class="rail-item">◇　Customizations</div>
+            <div class="rail-details">
+              <div class="rail-item rail-head">Sessions</div>
+              <div class="rail-item">▱　workroom-demo</div>
+              <div class="row selected" id="home-row"><span id="home-status">○</span><span>Polish the release notes</span></div>
+              <div class="row" id="peer-row"><span id="peer-status">○</span><span>Check release artifacts</span></div>
+              <div class="row"><span>✓</span><span>Update the changelog</span></div>
+            </div>
+          </aside>
+
+          <section class="session" id="session" aria-label="Open session">
+            <div class="tab"><span id="tab-title">Polish the release notes</span><span aria-hidden="true">⋯</span></div>
+            <svg class="room" viewBox="0 0 960 500" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges">
+              <defs>
+                <pattern id="paper" width="37" height="30" patternUnits="userSpaceOnUse"><rect class="wall-base" width="37" height="30"/><path class="wall-dot" d="M5 4h3v3H5zm19 13h3v3h-3z"/></pattern>
+                <pattern id="panels" width="114" height="48" patternUnits="userSpaceOnUse"><path fill="#1c3344" d="M0 0h114v48H0z"/><path fill="#2a4659" d="M6 6h104v34H6zm3 3v28h98V9z" fill-rule="evenodd"/></pattern>
+                <pattern id="boards" width="180" height="39" patternUnits="userSpaceOnUse"><path class="floor-base" d="M0 0h180v39H0z"/><path class="floor-seam" stroke-width="3" d="M0 1h180M0 20h180M44 1v19m72 0v19"/><path class="floor-grain" d="M0 5h180M0 24h180"/></pattern>
+              </defs>
+              <path fill="url(#paper)" d="M0 0h960v306H0z"/><path fill="url(#panels)" d="M0 275h960v53H0z"/><path fill="#355266" d="M0 270h960v5H0z"/><path fill="#293641" d="M0 325h960v6H0z"/>
+              <path fill="url(#boards)" d="M0 331h960v169H0z"/><path opacity=".55" fill="#231e23" d="M0 331h960v14H0z"/>
+              <g transform="translate(22 45)">
+                <path fill="#101d2b" d="M0 0h96v116H0z"/><path id="sky" fill="#537992" d="M12 11h72v92H12z"/><path fill="#ffffff22" d="M23 43h13v-6h9v10H23zm39-15h12v6H58v-3h4z"/><path fill="#253a49" d="M44 11h7v92h-7zM12 55h72v6H12z"/><path fill="#776152" d="M-3 4h102v5H-3zm9 101h84v7H6z"/>
+                <path class="curtain-dark" d="M0 9h19v96H0zm77 0h19v96H77z"/><path class="curtain-light" d="M3 9h5v94H3zm78 0h5v94h-5z"/>
+              </g>
+              <g transform="translate(808 50)">
+                <path fill="#4f4137" d="M0 0h118v70H0z"/><path fill="#8c7256" d="M6 6h106v58H6z"/><path fill="#bd9a67" d="M14 15h28v19H14zm34 23h22v17H48z"/><path fill="#778d99" d="M76 17h24v16H76z"/><path fill="#a7696e" d="M18 44h18v13H18z"/>
+                <path class="clock" d="M91 100h18v5h5v17h-5v5H91v-5h-5v-17h5z"/><path stroke="#dfe7e3" stroke-width="2" fill="none" d="M100 106v8h6"/>
+              </g>
+              <path fill="#2b2626" opacity=".75" d="M10 433h159v14H10zm766-7h166v14H776z"/>
+              <path class="rug" d="M22 456h174v6h14v18h-14v6H22v-6H9v-18h13z"/><path class="rug-edge" fill="none" stroke-width="2" d="M28 462h162v17H28z"/>
+              <path class="bag-dark" d="M36 393h83v5h13v10h11v24H20v-24h8v-10h8z"/><path class="bag-mid" d="M36 397h80v8h12v14H31v-13h5z"/><path class="bag-light" d="M45 399h55v5H45z"/>
+              <g id="duck" transform="translate(150 414)"><path fill="#f2c84b" d="M4 6h14v10H4zM12 0h8v8h-8z"/><path fill="#e58a2f" d="M20 4h4v3h-4z"/><path fill="#2a2a2a" d="M15 2h2v2h-2z"/></g>
+              <g id="ball" transform="translate(152 414)"><path fill="#e1e6ea" d="M4 0h10v2h4v4h2v8h-2v4h-4v2H4v-2H0V4h4z"/><path fill="#d0574f" d="M4 0h10v2h4v4H0V4h4zM0 14h18v4h-4v2H4v-2H0z"/></g>
+              <g id="bowl" transform="translate(196 424)"><path fill="#8fa4b5" d="M0 4h26v4h-2v4H2V8H0z"/><path fill="#5d6f7e" d="M3 5h20v2H3z"/></g>
+              <g id="mess"><path fill="#9aa1a5" d="M236 476h12v4h4v6h-20v-6h4zM852 452h10v3h3v5h-16v-5h3z"/><path fill="#2f3a26" d="M244 452h6v2h2v4h-2v2h-6v-2h-2v-4h2z"/><path stroke="#2f3a26" d="M241 455h-3m17 0h-3m-11 3h-3m17 0h-3"/></g>
+              <g transform="translate(866 250)">
+                <path fill="#2c333b" d="M8 0h70v51H8z"/><path fill="#51616d" d="M11 3h64v42H11z"/><path fill="#17242a" d="M15 7h56v35H15z"/><path id="monitor" d="M22 14h30v3H22zm0 8h40v3H22zm0 8h22v3H22z"/><path fill="#485660" d="M37 51h12v8H37zm-10 8h32v4H27z"/>
+              </g>
+              <g transform="translate(824 278)"><path fill="#2c433e" d="M7 32h24v6H7zM17 13h6v19h-6z"/><path id="lamp" d="M10 1h20v5h5v10H5V6h5z"/></g>
+              <path fill="#5f4435" d="M811 315h130v11H811zm9 11h10v83h-10zm101 0h10v83h-10z"/><path fill="#967052" d="M811 315h130v5H811z"/><path fill="#71513d" d="M829 330h94v17h-94z"/><path fill="#302924" d="M869 335h14v4h-14z"/>
+              <g transform="translate(29 303)">
+                <g id="fern" fill="#77a989"><path d="M12 4h6v32h-6zM2 8h9v9H2zm18 4h9v10h-9zM2 22h11v8H2zm15 1h12v8H17z"/></g>
+                <g id="lime"><path fill="#588466" d="M3 8h5V3h16v5h5v19h-8v9H10v-9H3z"/><path fill="#b4cd72" d="M9 10h6v6H9zm10-3h6v6h-6zm0 14h6v6h-6z"/></g>
+                <path fill="#9c6850" d="M1 34h30v7h-3v19H5V41H1z"/><path fill="#c28c67" d="M6 42h6v16H6z"/>
+              </g>
+              <rect id="night" width="960" height="500" fill="#03060b"/>
+              <circle id="perch" cx="79" cy="402" r="1" fill="none"/>
+            </svg>
+            <div class="chat">
+              <div class="chat-inner">
+                <p class="request" id="request">Could you check the release notes for anything users might miss?</p>
+                <div class="response">
+                  <h3 id="response-title" tabindex="-1">One note to make clearer</h3>
+                  <p id="response">The migration step matters to existing installs. I’d put it under Upgrading rather than burying it in Fixes.</p>
+                  <p class="trace" id="trace">✓ Read release-notes.md　·　✓ Checked the upgrade guide</p>
+                </div>
+              </div>
+            </div>
+            <div class="dock-row">
+              <div class="compose" id="compose">
+                <button class="cue" id="cue" type="button" hidden>◆ Other session needs you →</button>
+                <textarea rows="1" aria-label="Chat with Copilot" placeholder="Chat with Copilot"></textarea>
+                <div class="compose-tools"><span>＋　Interactive ▾　Allow all</span><span aria-hidden="true">☷　↑</span></div>
+              </div>
+            </div>
+            <button class="pet" id="pet" type="button" aria-label="Blobby" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" aria-describedby="pet-help"></button>
+            <span id="pet-help" class="sr-only">Press Enter to Pat. Shift+F10 opens Blobby’s menu.</span>
+            <svg class="stink" id="stink" width="30" height="18" viewBox="0 0 30 18" aria-hidden="true" hidden><path fill="#8fbf6a" d="M2 14h2v-4h2V6h2v4H6v4h2v4H2zm11 0h2v-4h2V6h2v4h-2v4h2v4h-6zm11 0h2v-4h2V6h2v4h-2v4h2v4h-6z"/></svg>
+            <div class="pet-fx" id="fx"><span class="bubble" id="bubble" hidden></span></div>
+            <span class="sr-only" id="announce" role="status"></span>
+          </section>
+
+          <aside class="details" id="details" aria-labelledby="details-title" hidden>
+            <div class="details-head"><h3 id="details-title" tabindex="-1">Blobby</h3><button id="details-close" aria-label="Close Session Details">×</button></div>
+            <div class="details-body" id="details-body"></div>
+          </aside>
+
+          <aside class="tools" aria-label="Session actions">
+            <button data-pane="changes" aria-label="Changes" title="Changes">▤</button>
+            <button data-pane="files" aria-label="Files" title="Files">▱</button>
+            <button data-pane="blobby" aria-label="Blobby (proposed)" title="Blobby · proposed shortcut"><span class="i" style="--i:url(/assets/icons/sofa.png)"></span></button>
+          </aside>
+        </div>
+        <div class="bar">⑂ demo/agent-work　·　Worktree</div>
+      </div>
+    </section>
+
+    <aside aria-label="Passport companion">
+      <small class="tag">FOLOTOY AI PASSPORT · real device captures</small>
+      <div class="device">
+        <div class="device-shell">
+          <small>FOLOTOY · AI PASSPORT</small>
+          <img id="device-screen" src="/assets/images/blobby/listing/screens/room-desk.png" alt="Passport room with Blobby at the desk">
+          <div class="keys" aria-hidden="true">▰ ▰ ▰</div>
+        </div>
+        <p id="device-note"></p>
+        <button id="import">Apply sample Passport save</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="menu" id="menu" role="menu" aria-label="Blobby" hidden>
+    <div class="menu-tag" aria-hidden="true">Blobby · proposed</div>
+    <button role="menuitem" data-act="snack"><span>Snack</span><span>Token Bites</span></button>
+    <button role="menuitem" data-go="feed"><span>Feed…</span><span></span></button>
+    <button role="menuitem" data-act="play"><span>Play</span><span></span></button>
+    <button role="menuitem" data-act="bath"><span>Bath</span><span></span></button>
+    <button role="menuitem" data-act="clean"><span>Clean</span><span></span></button>
+    <button role="menuitem" data-act="patch"><span>Patch</span><span></span></button>
+    <button role="menuitem" data-act="lights"><span id="menu-lights">Lights off</span><span></span></button>
+    <hr role="separator">
+    <button role="menuitem" data-go="drops"><span>Drops…</span><span id="menu-drops"></span></button>
+    <button role="menuitem" data-go="closet"><span>Closet…</span><span></span></button>
+    <button role="menuitem" data-go="room"><span>Room…</span><span></span></button>
+    <button role="menuitem" data-go="stats"><span>Stats…</span><span></span></button>
+    <hr role="separator">
+    <div class="menu-tag" aria-hidden="true">VS Code · existing</div>
+    <button role="menuitem" class="native" data-native="Achievements"><span>Achievements…</span><span></span></button>
+    <button role="menuitem" class="native" data-native="Grow"><span>Grow</span><span></span></button>
+    <button role="menuitem" class="native" data-native="Shrink"><span>Shrink</span><span></span></button>
+    <button role="menuitem" class="native" data-native="Reset Size"><span>Reset Size</span><span></span></button>
+    <button role="menuitem" class="native" data-native="Change Color"><span>Change Color</span><span></span></button>
+    <button role="menuitem" class="native" data-native="Hide Blobby"><span>Hide Blobby</span><span></span></button>
+  </div>
+
+  <section class="flow" aria-labelledby="flow-title">
+    <h2 id="flow-title">Who owns what</h2>
+    <div class="cards">
+      <article class="card"><p class="eyebrow">VS Code · already native</p><h3>The pet and its gestures</h3>
+        <ul><li>One Blobby, docked above the composer</li><li>Click reactions, wake on click, drag and throw</li><li>Work poses: typing, rendering, clapping</li><li>Right-click menu: Achievements, size, color, hide</li></ul></article>
+      <article class="card"><p class="eyebrow">Your extension · buildable now</p><h3>Rules, panel, room art</h3>
+        <ul><li><code>extension/pet.cjs</code>: the Passport’s care rules, tested</li><li>Workroom webview in Session Details</li><li>Room art from the same decor choices</li><li>Optional save import; works with no device</li></ul></article>
+      <article class="card"><p class="eyebrow">Upstream asks · small hooks</p><h3>Let the extension join in</h3>
+        <ul><li>Contribute items to the pet’s context menu</li><li>Hear Pat and Hug from click and hold</li><li>Scene layer with named perches (bean bag)</li><li>Hint a mood pose: asleep, dizzy, grumpy</li></ul></article>
+    </div>
+    <details>
+      <summary>How VS Code gestures map to the Passport</summary>
+      <p>Pat is a click because the native pet already reacts to clicks; Hug is press-and-hold, like holding Up. Snack sits first in the menu because double-tapping OK is the Passport’s quick snack. Dragging stays native. The new part: dropping Blobby on the bean bag. Every action runs the Passport’s rules, so Pat and Hug add Vibes but never XP, Patch only works when Blobby is Glitchy, and an empty wallet still finds crumbs.</p>
+    </details>
+    <details>
+      <summary>Where VS Code deliberately differs</summary>
+      <p>The panel uses VS Code’s list styling, not the Passport’s pixel screens. VS Code keeps owning hats and color: native Achievements unlock them, and the Passport’s crates don’t. Move and Emote stay on the Passport; in VS Code, Blobby’s poses reflect work. Settings and Help stay on the device. The desk lamp tracks agents, as the Passport’s Agent desk page promises once linked. Blobby’s care state shows through the bowl, stink lines, dust bunnies, a dizzy pose, and dimmed lights. Agent work doesn’t earn XP; work signals stay separate from the save.</p>
+    </details>
+    <details>
+      <summary>What is simulated here</summary>
+      <p>Session events, the pet menu hook, perches, and the Passport import are simulated. The care numbers come from <code>extension/pet.cjs</code>, and the Field Notes come from <code>main/field-notes.json</code>. Nothing writes to a real Passport, a VS Code profile, or native pet state. Sync remains a follow-up: each device keeps its own copy for now.</p>
+    </details>
+  </section>
+</main>
+<script src="/pet.cjs"></script>
+<script>
+  const P = BlobbyPet;
+  const $ = id => document.getElementById(id);
+  const win = $('window'), session = $('session'), compose = $('compose'), composer = document.querySelector('textarea');
+  const petEl = $('pet'), menu = $('menu'), room = document.querySelector('.room');
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
+  const SPRITES = {
+    idle: ['idle-stable-tracking-96', 96, 96, [0, 20], [800, 1200], 50],
+    typing: ['typing-stable-96', 168, 96, [0, 1], [320, 480], 2],
+    rendering: ['rendering-stable-tracking-96', 96, 96, [...Array(50).keys()], [40], 50],
+    clapping: ['clapping-stable-tracking-96', 96, 96, [...Array(13).keys()], [80, 40, 40, 40, 80, 40, 40, 40, 40, 80, 40, 40, 80], 13],
+    sleep: ['sleep-stable-96', 120, 96, [...Array(8).keys()], [300], 8],
+    waking: ['waking-stable-96', 120, 96, [...Array(8).keys()], [160, 100, 80, 90, 90, 90, 100, 170], 8],
+    jump: ['jump-stable-96', 96, 96, [...Array(6).keys()], [110], 6],
+    love: ['love-stable-96', 96, 96, [...Array(6).keys()], [120], 6],
+    cool: ['cool-stable-96', 96, 96, [...Array(9).keys()], [110], 9],
+    press: ['press-button-stable-96', 96, 96, [...Array(10).keys()], [90], 10],
+    speechless: ['speechless-stable-96', 96, 96, [...Array(5).keys()], [150], 5],
+    worry: ['worry-stable-96', 96, 96, [0, 1], [420], 2],
+    dizzy: ['dizzy-stable-128', 128, 128, [...Array(6).keys()], [110], 6],
+  };
+  const CLICK_REACTIONS = ['love', 'cool', 'press', 'speechless'];
+  const NATIVE_HATS = {
+    'Cowboy Hat': 'Cowboy Hat', 'Baseball Cap': 'Baseball Cap', 'Hard Hat': 'Construction Hard Hat', 'Crown': 'Crown',
+    'Propeller Hat': 'Propeller Hat', 'Top Hat & Monocle': 'Grand Top Hat & Monocle', 'Firefighter Helmet': 'Firefighter Helmet',
+    'Dark Sailor Hat': 'Dark Sailor Hat', 'Chef Hat': 'White Chef Hat', 'Bamboo Hat': 'Bamboo Hat', 'Straw Hat': 'Straw Hat',
+    'Pink Party Hat': 'Pink Party Hat', 'Wizard Hat': 'Wizard Hat', 'Light Sailor Hat': 'Light Sailor Hat',
+    'Spinner Hat': 'Full-Size Spinner Hat', 'Leaning Party Hat': 'Leaning Party Hat', 'Artist Beret': 'Artist Beret',
+  };
+  const PALETTE = {
+    bed: [['#4f4965', '#6c6188', '#87799e'], ['#3e6a5e', '#5a9482', '#7fbfa8'], ['#7a4a35', '#b5683f', '#e0935a'], ['#6e3f52', '#a35b78', '#cf86a1']],
+    rug: [['#8c7c66', '#b3a183'], ['#2c2f36', '#4a505c'], ['#3f6b4a', '#6fa67b'], ['#8a3b34', '#c4605a']],
+    curtain: [['#714c50', '#906363'], ['#3b6262', '#638e85']],
+    wall: [['#192d3e', '#233c50'], ['#1d3a3a', '#2c5552']],
+    floor: [['#48372e', '#332a27', '#594338'], ['#33302f', '#232120', '#45413e']],
+    clock: ['#6f8796', '#4f9b85'],
+  };
+  const MENU_ITEMS = [
+    ['feed', 'Feed', 'cookie'], ['play', 'Play', 'gamepad'], ['bath', 'Bath', 'waves'], ['clean', 'Clean', 'brush-cleaning'],
+    ['patch', 'Patch', 'briefcase-medical'], ['lights', 'Lights', 'lightbulb'], null,
+    ['notes', 'Field Notes', 'hard-hat'], ['drops', 'Drops', 'gift'], ['closet', 'Closet', 'shirt'], ['room', 'Room', 'sofa'], ['stats', 'Stats', 'chart-bar-big'],
+  ];
+  const SLOT_ICONS = ['colors-swatch', 'human-arms-up', 'smile', 'crown'];
+  const SAMPLE_SAVE = { format: 'blobby-save', version: 1, pet: {
+    xp: 60, tokens: 12, fuel: 78, joy: 72, energy: 64, hygiene: 86, cache: 10, crates: 12, completedSlots: 3,
+    hatched: true, sleeping: false, outfit: [1, 0, 2, 2], decor: [1, 0], roomDecor: [1, 0, 0, 0, 1, 0] } };
+
+  let pet = Object.assign(P.newPet(), { xp: 22, crates: 3, fuel: 55, joy: 62, energy: 70, hygiene: 48, cache: 35, tokens: 6 });
+  let beforeImport, notes = [], readNotes = new Set(), drops = [];
+  let scenario = 'arrive', opened = false, roomOn = true, compact = false, motionOff = false;
+  let where = 'dock', perched = false, dockRatio, travel, drag, holdTimer, skipClick = false;
+  let transient, transientTimer, lastReaction, poseName, poseTimer;
+  let pane, page = 'menu', note, closetSlot = 0, spot = 6, statPage = 0, result;
+  let deviceFlash, deviceTimer;
+
+  fetch('/main/field-notes.json').then(r => r.json()).then(pack => { notes = pack.cards; renderPanel(); });
+
+  const icon = name => `<span class="i" style="--i:url(/assets/icons/${name}.png)" aria-hidden="true"></span>`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reducedMotion = () => motionOff || media.matches;
+  const sceneVisible = () => roomOn && !compact && room.getClientRects().length > 0;
+  const asleep = () => pet.sleeping || scenario === 'away';
+  const working = () => scenario === 'working' || scenario === 'waiting';
+  const needs = () => P.needs(pet);
+
+  // Pose: native work states first, then the Passport's moods.
+  function currentPose() {
+    if (travel) return 'jump';
+    if (transient) return transient;
+    if (asleep()) return 'sleep';
+    if (opened) return 'clapping';
+    if (working()) return 'rendering';
+    const mood = P.mood(pet);
+    if (mood === 'glitchy') return 'dizzy';
+    if (mood === 'grumpy') return 'worry';
+    return composer.value ? 'typing' : 'idle';
+  }
+  function showPose(name) {
+    if (name === poseName) return;
+    poseName = name;
+    clearTimeout(poseTimer);
+    const [file, fw, fh, order, times, count] = SPRITES[name];
+    const scale = 48 / fh, w = fw * scale;
+    petEl.style.width = `${w}px`;
+    petEl.style.backgroundImage = `url(/assets/blobby/buddy-${file}.spritesheet.png)`;
+    petEl.style.backgroundSize = `${fw * count * scale}px 48px`;
+    petEl.dataset.pose = name;
+    let i = 0;
+    const tick = () => {
+      petEl.style.backgroundPosition = `${-order[i] * w}px 0`;
+      const delay = times[i % times.length];
+      i = (i + 1) % order.length;
+      poseTimer = setTimeout(tick, delay);
+    };
+    tick();
+  }
+  function playOnce(name, then) {
+    const [, , , order, times] = SPRITES[name];
+    transient = name;
+    clearTimeout(transientTimer);
+    transientTimer = setTimeout(() => { transient = undefined; then?.(); render(); }, order.reduce((sum, _, i) => sum + times[i % times.length], 0));
+    render();
+  }
+
+  // Places: the composer dock, or the bean bag perch when the room has space for it.
+  function dockPoint() {
+    const root = session.getBoundingClientRect(), box = compose.getBoundingClientRect();
+    const x = dockRatio === undefined ? box.right - 56 : box.left + 40 + dockRatio * Math.max(0, box.width - 80);
+    return { x: x - root.left, y: box.top - root.top };
+  }
+  function bedPoint() {
+    const root = session.getBoundingClientRect(), box = $('perch').getBoundingClientRect();
+    return { x: box.left - root.left, y: box.top - root.top };
+  }
+  function bedReachable() {
+    if (!sceneVisible() || session.clientWidth < 360) return false;
+    const bed = bedPoint(), dock = dockPoint();
+    const transcript = document.querySelector('.chat-inner').getBoundingClientRect().bottom - session.getBoundingClientRect().top;
+    return bed.x >= 28 && bed.x + 30 < dock.x && transcript <= Math.min(bed.y, dock.y) - 60;
+  }
+  const point = place => place === 'bed' ? bedPoint() : dockPoint();
+  function place(p) {
+    petEl.style.left = `${p.x}px`;
+    petEl.style.top = `${p.y}px`;
+    petEl.dataset.where = where;
+  }
+  function wantedPlace() {
+    return (asleep() || perched) && bedReachable() ? 'bed' : 'dock';
+  }
+  function settle() {
+    if (travel || drag) return;
+    const target = wantedPlace();
+    if (target === where) return place(point(where));
+    if (reducedMotion() || !bedReachable()) { where = target; return render(); }
+    const from = point(where), to = point(target);
+    where = target === 'bed' ? 'outbound' : 'returning';
+    place(from);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    travel = petEl.animate([0, .28, .5, .77, 1].map((t, i) => ({ transform: `translate(${dx * t}px, ${dy * t - (i % 2 ? 14 : 0)}px)` })),
+      { duration: 680, easing: 'ease-in-out' });
+    travel.onfinish = () => { travel = undefined; where = target; render(); };
+    render();
+  }
+  function cancelTravel() {
+    travel?.cancel();
+    travel = undefined;
+  }
+
+  // Every care action runs the Passport's rules and reports the change in Passport terms.
+  const LABELS = [['fuel', 'Fullness'], ['joy', 'Vibes'], ['energy', 'Energy'], ['hygiene', 'Hygiene'], ['tidy', 'Tidy'], ['tokens', 'Tokens'], ['xp', 'XP']];
+  function diff(before) {
+    const value = (p, key) => key === 'tidy' ? 100 - p.cache : p[key];
+    return LABELS.map(([key, label]) => [label, value(pet, key) - value(before, key)]).filter(([, d]) => d)
+      .map(([label, d]) => `${label} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(' · ');
+  }
+  function act(kind, arg) {
+    const before = structuredClone(pet), lv = P.level(pet.xp), crates = P.cratesWaiting(pet);
+    let ok, reaction, why;
+    switch (kind) {
+      case 'pat': ok = P.care(pet, 'pat'); reaction = CLICK_REACTIONS.filter(r => r !== lastReaction)[Math.floor(Math.random() * 3)]; lastReaction = reaction; break;
+      case 'hug': ok = P.care(pet, 'hug'); reaction = 'love'; break;
+      case 'snack': ok = P.feed(pet, 0); reaction = 'love'; break;
+      case 'feed': ok = P.feed(pet, arg); reaction = 'love';
+        why = !P.foodUnlocked(pet, arg) ? `Unlocks at Lv ${P.FOODS[arg].level}` : 'Not enough tokens'; break;
+      case 'play': ok = P.care(pet, 'play'); reaction = 'jump'; why = 'Too tired to play'; break;
+      case 'bath': ok = P.care(pet, 'bath'); reaction = 'cool'; break;
+      case 'clean': ok = P.care(pet, 'clean'); reaction = 'press'; why = 'Already tidy'; break;
+      case 'patch': ok = P.care(pet, 'heal'); reaction = 'press'; why = 'Blobby isn’t Glitchy'; break;
+      case 'lights': ok = P.care(pet, 'rest'); break;
+      case 'read': ok = !readNotes.has(arg); if (ok) { readNotes.add(arg); P.read(pet); } why = 'Already read'; break;
+    }
+    const name = { pat: 'Pat', hug: 'Hug', snack: 'Snack', feed: P.FOODS[arg]?.name, play: 'Play', bath: 'Bath', clean: 'Clean', patch: 'Patch',
+      lights: pet.sleeping ? 'Lights off' : 'Lights on', read: 'Field Note' }[kind];
+    let text = ok ? `${name}${diff(before) ? ` · ${diff(before)}` : ''}` : `${name}: ${why}`;
+    if (P.level(pet.xp) > lv) text += ` · Level up! Lv ${P.level(pet.xp)}`;
+    if (P.cratesWaiting(pet) > crates) text += ' · Crate ready in Drops';
+    result = { text, ok };
+    if (ok && kind !== 'lights' && kind !== 'read') {
+      if (scenario === 'away') scenario = 'arrive';
+      flashDevice(kind === 'pat' || kind === 'hug' ? 'room-petting' : kind === 'bath' ? 'room-bath' : undefined);
+    }
+    bubble(text);
+    if (ok && reaction && !asleep()) playOnce(reaction); else render();
+    settle();
+    return ok;
+  }
+  function bubble(text) {
+    const b = $('bubble');
+    b.hidden = true;
+    void b.offsetWidth;
+    b.textContent = text;
+    b.hidden = false;
+    $('announce').textContent = text;
+    clearTimeout(b.timer);
+    b.timer = setTimeout(() => { b.hidden = true; }, 1700);
+  }
+  function flashDevice(screen) {
+    if (!screen) return;
+    deviceFlash = screen;
+    clearTimeout(deviceTimer);
+    deviceTimer = setTimeout(() => { deviceFlash = undefined; renderDevice(); }, 1800);
+    renderDevice();
+  }
+
+  // Pet gestures: click is Pat, press and hold is Hug, drag can drop onto the bean bag.
+  petEl.addEventListener('click', () => {
+    if (skipClick) { skipClick = false; return; }
+    if (!menu.hidden) return;
+    if (asleep()) {
+      const wasAway = scenario === 'away';
+      if (wasAway) scenario = 'arrive';
+      if (pet.sleeping) P.care(pet, 'pat');
+      bubble(wasAway && !pet.sleeping ? 'Welcome back' : 'Blobby woke up · Vibes +1');
+      perched = false;
+      return playOnce('waking', settle);
+    }
+    act('pat');
+  });
+  petEl.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || travel) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    petEl.setPointerCapture(event.pointerId);
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      if (!drag || drag.moved) return;
+      skipClick = true;
+      if (asleep()) { if (scenario === 'away') scenario = 'arrive'; perched = false; }
+      act('hug');
+    }, 550);
+  });
+  petEl.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+    drag.moved = true;
+    skipClick = true;
+    clearTimeout(holdTimer);
+    closeMenu();
+    const root = session.getBoundingClientRect();
+    petEl.dataset.dragging = 'true';
+    petEl.style.left = `${Math.max(20, Math.min(event.clientX - root.left, root.width - 20))}px`;
+    petEl.style.top = `${Math.max(80, Math.min(event.clientY - root.top + 24, root.height - 8))}px`;
+  });
+  function endDrag(event) {
+    clearTimeout(holdTimer);
+    if (!drag || event.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = undefined;
+    delete petEl.dataset.dragging;
+    if (!moved) return;
+    const root = session.getBoundingClientRect();
+    const x = event.clientX - root.left, y = event.clientY - root.top;
+    const bed = bedPoint();
+    if (bedReachable() && Math.hypot(x - bed.x, y - bed.y) < 70) {
+      perched = true;
+      where = 'bed';
+      bubble('On the bean bag');
+    } else {
+      perched = false;
+      where = 'dock';
+      const box = compose.getBoundingClientRect();
+      dockRatio = Math.max(0, Math.min(1, (event.clientX - box.left - 40) / Math.max(1, box.width - 80)));
+    }
+    render();
+  }
+  petEl.addEventListener('pointerup', endDrag);
+  petEl.addEventListener('pointercancel', endDrag);
+  petEl.addEventListener('contextmenu', event => { event.preventDefault(); openMenu(event); });
+  petEl.addEventListener('keydown', event => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); openMenu(); }
+  });
+
+  // Context menu: the proposed Blobby group sits above VS Code's own items.
+  function openMenu(event) {
+    if (travel) return;
+    renderMenu();
+    menu.hidden = false;
+    petEl.setAttribute('aria-expanded', 'true');
+    const anchor = petEl.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(event?.clientX ?? anchor.left, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(event?.clientY ?? anchor.bottom, innerHeight - menu.offsetHeight - 8))}px`;
+    menu.querySelector('button:not(:disabled)').focus();
+  }
+  function closeMenu(focusPet) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    petEl.setAttribute('aria-expanded', 'false');
+    if (focusPet) petEl.focus();
+  }
+  function renderMenu() {
+    const n = P.cratesWaiting(pet);
+    menu.querySelector('[data-act="clean"]').disabled = pet.cache === 0;
+    menu.querySelector('[data-act="patch"]').disabled = !P.glitchy(pet);
+    menu.querySelector('[data-act="play"]').disabled = pet.energy < 10 && pet.joy < 100;
+    $('menu-lights').textContent = pet.sleeping ? 'Lights on' : 'Lights off';
+    $('menu-drops').textContent = n ? `${n} crate${n > 1 ? 's' : ''}` : '';
+  }
+  menu.addEventListener('keydown', event => {
+    const items = [...menu.querySelectorAll('button:not(:disabled)')];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); closeMenu(true); }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(index + items.length + (event.key === 'ArrowDown' ? 1 : -1)) % items.length].focus();
+    }
+  });
+  menu.addEventListener('click', event => {
+    const item = event.target.closest('button');
+    if (!item || item.disabled) return;
+    if (item.dataset.native) {
+      closeMenu(true);
+      return bubble(`${item.dataset.native}: native VS Code action`);
+    }
+    if (item.dataset.go) {
+      closeMenu();
+      return openPane('blobby', item.dataset.go);
+    }
+    closeMenu(true);
+    act(item.dataset.act);
+  });
+  document.addEventListener('pointerdown', event => { if (!menu.contains(event.target) && event.target !== petEl) closeMenu(); });
+
+  // Session Details: Passport menu order and terms, VS Code list styling.
+  function openPane(kind, target) {
+    pane = kind;
+    if (kind === 'blobby') { page = target ?? 'menu'; result = undefined; }
+    render();
+    if (pane) $('details-title').focus();
+  }
+  function pageHead(title, extra = '') {
+    return `<div class="crumb"><button data-nav="menu" aria-label="Back to Blobby menu">‹ Menu</button><h4>${title}</h4>${extra}</div>`;
+  }
+  function resultLine() {
+    return result ? `<p class="result${result.ok ? '' : ' no'}" role="status">${esc(result.text)}</p>` : '<p class="result" role="status"></p>';
+  }
+  function meter(value) {
+    const color = value > 50 ? '#73c991' : value > 25 ? '#e2c08d' : '#f14c4c';
+    return `<div class="meter"><div style="width:${value}%;background:${color}"></div></div><span class="num">${value}</span>`;
+  }
+  const NEED_CHIPS = [['hungry', 'Hungry', 'cake'], ['dirty', 'Stinky', 'waves'], ['messy', 'Messy', 'bug'], ['sad', 'Grumpy', 'heart'], ['tired', 'Sleepy', 'zap'], ['sick', 'Glitchy', 'potion']];
+  function panelMenu() {
+    const lv = P.level(pet.xp), into = pet.xp % P.XP_PER_LEVEL, n = needs(), waiting = P.cratesWaiting(pet);
+    const chips = NEED_CHIPS.filter(([k]) => n & P.NEED[k]).map(([, label, i]) => `<span class="need">${icon(i)}${label}</span>`).join('')
+      || `<span class="need ok">${icon('check')}All good</span>`;
+    const rows = MENU_ITEMS.map(item => {
+      if (!item) return '<li class="sep" role="separator"></li>';
+      const [id, label, i] = item;
+      const care = ['play', 'bath', 'clean', 'patch', 'lights'].includes(id);
+      const disabled = (id === 'patch' && !P.glitchy(pet)) || (id === 'clean' && !pet.cache) || (id === 'play' && pet.energy < 10 && pet.joy < 100);
+      const text = id === 'lights' ? (pet.sleeping ? 'Lights on' : 'Lights off') : label;
+      const meta = id === 'drops' && waiting ? `<span class="badge">${waiting}</span>` : id === 'notes' ? `<span class="meta">${readNotes.size}/${notes.length || 5}</span>` : '';
+      return `<li><button data-key="m-${id}" ${care ? `data-act="${id}"` : `data-nav="${id}"`} ${disabled ? 'disabled' : ''}>${icon(i)}<span>${text}</span>${meta}</button></li>`;
+    }).join('');
+    return `<div class="summary"><strong>Lv ${lv} · ${P.rank(pet.xp)}</strong><span class="muted">${icon('coins')} ${pet.tokens}</span>
+      <div class="xp" role="img" aria-label="${into} of ${P.XP_PER_LEVEL} XP to the next level"><div style="width:${into * 10}%"></div></div></div>
+      <div class="needs">${chips}</div>${resultLine()}<ul class="list">${rows}</ul>`;
+  }
+  function panelFeed() {
+    const rows = P.FOODS.map((f, i) => {
+      const locked = !P.foodUnlocked(pet, i);
+      const gains = [['Fullness', f.fuel], ['Vibes', f.joy], ['Energy', f.energy]].filter(([, v]) => v).map(([k, v]) => `${k} +${v}`).join(', ');
+      return `<li><button data-key="f-${i}" data-feed="${i}" ${locked ? 'disabled' : ''}>${icon(locked ? 'lock' : 'cookie')}<span>${f.name}<br><small>${locked ? `Unlocks at Lv ${f.level}` : gains}</small></span><span class="meta">${f.cost} ${icon('coins')}</span></button></li>`;
+    }).join('');
+    return pageHead('Feed', `<small>${icon('coins')} ${pet.tokens}</small>`) + resultLine() + `<ul class="list">${rows}</ul>
+      <p class="muted">Snack in Blobby’s menu is Token Bites, like double-tapping OK. No tokens? Token Bites still finds crumbs.</p>`;
+  }
+  function panelNotes() {
+    if (note !== undefined && notes[note]) {
+      const c = notes[note];
+      const done = readNotes.has(c.id);
+      return pageHead(esc(c.title)) + resultLine() + `<p>${esc(c.body)}</p>${c.tip ? `<p class="note">${esc(c.tip)}</p>` : ''}${c.explain ? `<p class="note">${esc(c.explain)}</p>` : ''}
+        <button data-key="read" data-read="${esc(c.id)}" ${done ? 'disabled' : ''}>${done ? 'Read' : 'Done reading · XP +2, Tokens +2'}</button>`;
+    }
+    const rows = notes.map((c, i) => `<li><button data-key="n-${i}" data-note="${i}">${icon(readNotes.has(c.id) ? 'check' : 'book-open')}<span>${esc(c.title)}</span><span class="meta">${c.kind}</span></button></li>`).join('');
+    return pageHead('Field Notes') + resultLine() + `<ul class="list">${rows}</ul><p class="muted">The same content pack as the Passport. Reading earns XP and tokens once per note.</p>`;
+  }
+  function panelDrops() {
+    const n = P.cratesWaiting(pet), next = P.XP_PER_CRATE - (pet.xp % P.XP_PER_CRATE);
+    const opened = drops.map(d => `<li class="item">${icon(SLOT_ICONS[d.slot])}<span>New ${P.SLOT_NAMES[d.slot]}: ${esc(P.itemName(d.slot, d.index))}</span></li>`).join('');
+    return pageHead('Drops') + resultLine() + `<p>${n ? `${n} crate${n > 1 ? 's' : ''} waiting.` : `Next crate in ${next} XP.`} Every 5 XP earns a crate.</p>
+      <button data-key="crate" data-crate ${n ? '' : 'disabled'}>${icon('gift')} Open crate</button><ul class="list" style="margin-top:8px">${opened}</ul>`;
+  }
+  function panelCloset() {
+    const slot = closetSlot, count = slot === 3 ? P.ITEMS + 1 : P.ITEMS;
+    const items = [...Array(count).keys()].filter(i => P.unlocked(pet, slot, i));
+    const rows = items.map(i => {
+      const name = P.itemName(slot, i), on = pet.outfit[slot] === i;
+      const meta = slot === 3 && NATIVE_HATS[name] ? '<span class="meta">also in VS Code</span>' : '';
+      return `<li><button data-key="c-${i}" data-equip="${i}" class="${on ? 'on' : ''}" aria-pressed="${on}">${icon(on ? 'check' : SLOT_ICONS[slot])}<span>${esc(name)}</span>${meta}</button></li>`;
+    }).join('');
+    const hint = [
+      'Passport colors. In VS Code, Blobby’s color comes from Change Color.',
+      'Passport moves. In VS Code, Blobby’s poses show your agents’ work.',
+      'Passport faces. In VS Code, faces follow the native pet.',
+      'Hats marked “also in VS Code” are native achievement rewards there. Wear them from Achievements once unlocked.',
+    ][slot];
+    const strip = P.SLOT_NAMES.map((s, i) => `<button data-key="s-${i}" data-slot="${i}" aria-pressed="${i === slot}">${s}</button>`).join('');
+    return pageHead('Closet', `<small>${P.ITEMS * 4 - (P.CRATES - pet.crates)}/${P.ITEMS * 4}</small>`) + `<div class="strip" role="group" aria-label="Closet slots">${strip}</div>${resultLine()}
+      <ul class="list">${rows}</ul><p class="muted">${items.length} of ${count} unlocked. More come from Drops.</p><p class="note">${hint}</p>`;
+  }
+  function panelRoom() {
+    const strip = P.CATEGORY_NAMES.map((c, i) => `<button data-key="r-${i}" data-spot="${i}" aria-pressed="${i === spot}">${c}</button>`).join('');
+    const rows = P.DECOR_NAMES[spot].map((name, i) => {
+      const locked = !P.decorUnlocked(pet, spot, i), on = pet.decor[spot] === i;
+      return `<li><button data-key="d-${i}" data-decor="${i}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${locked ? 'disabled' : ''}>${icon(locked ? 'lock' : on ? 'check' : 'sofa')}<span>${esc(name)}</span>${locked ? `<span class="meta">Lv ${P.decorLevel(spot, i)}</span>` : ''}</button></li>`;
+    }).join('');
+    return pageHead('Room', `<small>${P.CATEGORY_NAMES[spot]} ${pet.decor[spot] + 1}/${P.decorCount(spot)}</small>`) + `<div class="strip" role="group" aria-label="Room categories">${strip}</div>${resultLine()}
+      <ul class="list">${rows}</ul><p class="muted">${sceneVisible() ? 'Shown in the Agents room now.' : 'Shown when the room is visible.'} Same unlock levels as the Passport.</p>`;
+  }
+  function panelStats() {
+    const titles = ['Blobby', 'Agent desk', 'Gestures'];
+    const strip = titles.map((t, i) => `<button data-key="p-${i}" data-stat="${i}" aria-pressed="${i === statPage}">${t}</button>`).join('');
+    let body;
+    if (statPage === 0) {
+      const bars = [['cake', 'Fullness', pet.fuel], ['heart', 'Vibes', pet.joy], ['zap', 'Energy', pet.energy], ['waves', 'Hygiene', pet.hygiene], ['brush', 'Tidy', 100 - pet.cache]]
+        .map(([i, label, v]) => `${icon(i)}<span>${label}</span>${meter(v)}`).join('');
+      const unlocked = P.ITEMS * 4 - (P.CRATES - pet.crates);
+      body = `<div class="summary"><strong>Lv ${P.level(pet.xp)} · ${P.rank(pet.xp)}</strong><span>${pet.xp} XP</span>
+        <div class="xp"><div style="width:${(pet.xp % P.XP_PER_LEVEL) * 10}%"></div></div></div><div class="bars">${bars}</div>
+        <ul class="list"><li class="item">${icon('potion')}Health<span class="meta">${P.glitchy(pet) ? 'Glitchy' : 'OK'}</span></li>
+        <li class="item">${icon('coins')}Tokens<span class="meta">${pet.tokens}</span></li><li class="item">${icon('shirt')}Closet<span class="meta">${unlocked}/${P.ITEMS * 4}</span></li></ul>`;
+    } else if (statPage === 1) {
+      const counts = scenario === 'waiting' ? '1 working · 1 needs you' : scenario === 'working' ? '1 working' : 'Nothing running';
+      body = `<ul class="list"><li class="item">${icon('laptop-minimal')}Agents<span class="meta">${counts}</span></li></ul>
+        <p class="note">Monitor lines: an agent is working.<br>Amber lamp: another session needs you.</p>
+        <p class="muted">Local counts only, never prompts or transcripts. On the Passport this page says “No agent link” until a link exists.</p>`;
+    } else {
+      body = `<table><thead><tr><th>VS Code</th><th>Passport</th><th>Does</th></tr></thead><tbody>
+        <tr><td>Click</td><td>Up tap</td><td>Pat</td></tr><tr><td>Press and hold</td><td>Up hold</td><td>Hug</td></tr>
+        <tr><td>Menu › Snack</td><td>OK ×2</td><td>Snack</td></tr><tr><td>Menu › Lights</td><td>Down hold</td><td>Lights</td></tr>
+        <tr><td>Right-click, <kbd>Shift+F10</kbd></td><td>OK tap</td><td>Menu</td></tr><tr><td>Menu › Stats…</td><td>OK hold</td><td>Stats</td></tr>
+        <tr><td>Drag onto bean bag</td><td>—</td><td>Sit there</td></tr></tbody></table>`;
+    }
+    return pageHead('Stats', `<small>${statPage + 1}/3</small>`) + `<div class="strip" role="group" aria-label="Stats pages">${strip}</div>${body}`;
+  }
+  function renderPanel() {
+    const body = $('details-body');
+    $('details').hidden = !pane;
+    document.querySelectorAll('[data-pane]').forEach(b => b.setAttribute('aria-pressed', pane === b.dataset.pane));
+    if (!pane) return;
+    $('details-title').textContent = pane === 'blobby' ? 'Blobby' : pane === 'files' ? 'Files' : 'Changes';
+    const key = document.activeElement?.closest?.('#details-body') ? document.activeElement.dataset.key : undefined;
+    body.innerHTML = pane === 'files' ? '<p class="muted">release-notes.md · upgrade-guide.md</p>'
+      : pane === 'changes' ? '<p class="muted">release-notes.md · 1 file changed</p>'
+      : ({ menu: panelMenu, feed: panelFeed, notes: panelNotes, drops: panelDrops, closet: panelCloset, room: panelRoom, stats: panelStats }[page])();
+    if (key) {
+      const same = body.querySelector(`[data-key="${key}"]`);
+      // An action can disable its own button (Read, Patch, last crate); keep focus inside the panel.
+      (same && !same.disabled ? same : body.querySelector('button:not(:disabled)'))?.focus();
+    }
+  }
+  $('details-body').addEventListener('click', event => {
+    const b = event.target.closest('button');
+    if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.nav) {
+      page = d.nav; note = undefined; result = undefined;
+      renderPanel();
+      $('details-body').querySelector(d.nav === 'menu' ? '[data-key^="m-"]' : 'button')?.focus();
+      return;
+    }
+    if (d.act) return act(d.act);
+    if (d.feed) return act('feed', Number(d.feed));
+    if (d.note) { note = Number(d.note); result = undefined; renderPanel(); return $('details-body').querySelector('button')?.focus(); }
+    if (d.read) return act('read', d.read);
+    if ('crate' in d) {
+      const drop = P.openCrate(pet);
+      drops.unshift(drop);
+      result = { ok: true, text: `New ${P.SLOT_NAMES[drop.slot]}: ${P.itemName(drop.slot, drop.index)}` };
+      bubble(result.text);
+      return render();
+    }
+    if (d.slot) { closetSlot = Number(d.slot); result = undefined; return renderPanel(); }
+    if (d.equip) {
+      P.equip(pet, closetSlot, Number(d.equip));
+      result = { ok: true, text: `Wearing ${P.itemName(closetSlot, Number(d.equip))} on the Passport` };
+      return render();
+    }
+    if (d.spot) { spot = Number(d.spot); result = undefined; return renderPanel(); }
+    if (d.decor) {
+      P.setDecor(pet, spot, Number(d.decor));
+      result = { ok: true, text: `${P.DECOR_NAMES[spot][Number(d.decor)]} placed` };
+      return render();
+    }
+    if (d.stat) { statPage = Number(d.stat); return renderPanel(); }
+  });
+  $('details').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && pane === 'blobby' && page !== 'menu') {
+      if (page === 'notes' && note !== undefined) note = undefined; else page = 'menu';
+      result = undefined;
+      renderPanel();
+      $('details-body').querySelector('button')?.focus();
+    }
+  });
+  $('details-close').addEventListener('click', () => { const was = pane; pane = undefined; render(); document.querySelector(`[data-pane="${was}"]`)?.focus(); });
+  document.querySelectorAll('[data-pane]').forEach(b => b.addEventListener('click', () => {
+    if (pane === b.dataset.pane) { pane = undefined; render(); b.focus(); } else openPane(b.dataset.pane);
+  }));
+
+  // The room reflects the same pet: decor choices, care needs, lights, and agents at the desk.
+  function renderRoom() {
+    const [bed, rug, curtain, wall, floor, clock, plant, toy] = pet.decor, n = needs();
+    const fill = (selector, color) => document.querySelectorAll(selector).forEach(el => el.setAttribute(el.getAttribute('fill') === 'none' ? 'stroke' : 'fill', color));
+    fill('.bag-dark', PALETTE.bed[bed][0]); fill('.bag-mid', PALETTE.bed[bed][1]); fill('.bag-light', PALETTE.bed[bed][2]);
+    fill('.rug', PALETTE.rug[rug][0]); fill('.rug-edge', PALETTE.rug[rug][1]);
+    fill('.curtain-dark', PALETTE.curtain[curtain][0]); fill('.curtain-light', PALETTE.curtain[curtain][1]);
+    fill('.wall-base', PALETTE.wall[wall][0]); fill('.wall-dot', PALETTE.wall[wall][1]);
+    fill('.floor-base', PALETTE.floor[floor][0]);
+    document.querySelectorAll('.floor-seam').forEach(el => el.setAttribute('stroke', PALETTE.floor[floor][1]));
+    document.querySelectorAll('.floor-grain').forEach(el => el.setAttribute('stroke', PALETTE.floor[floor][2]));
+    fill('.clock', PALETTE.clock[clock]);
+    $('fern').style.display = plant ? 'none' : '';
+    $('lime').style.display = plant ? '' : 'none';
+    $('duck').style.display = toy ? 'none' : '';
+    $('ball').style.display = toy ? '' : 'none';
+    $('bowl').style.display = n & P.NEED.hungry ? '' : 'none';
+    $('mess').style.display = n & P.NEED.messy ? '' : 'none';
+    $('night').setAttribute('opacity', pet.sleeping ? .5 : 0);
+    const hour = new Date().getHours();
+    $('sky').setAttribute('fill', hour < 5 || hour >= 20 ? '#1b2a44' : hour < 8 ? '#b88276' : hour < 17 ? '#6f9fc0' : '#c47f58');
+    $('lamp').setAttribute('fill', scenario === 'waiting' && !opened ? '#ffce86' : '#537465');
+    $('monitor').setAttribute('fill', working() ? '#96c6a6' : '#3e5a4b');
+  }
+  function renderDevice() {
+    const n = needs();
+    const screen = deviceFlash ?? (pane === 'blobby' && page === 'closet' ? (closetSlot === 3 ? 'closet-gear' : 'closet-look')
+      : pane === 'blobby' && page === 'room' ? 'room-decor-2' : pane === 'blobby' && page === 'notes' ? 'takeaway'
+      : n & P.NEED.hungry ? 'room-starved' : n & P.NEED.dirty ? 'room-stinky' : 'room-desk');
+    const alt = { 'closet-gear': 'Passport Closet, Gear slot', 'closet-look': 'Passport Closet, Look slot', 'room-decor-2': 'Passport Room, choosing curtains',
+      takeaway: 'Passport Field Note takeaway', 'room-starved': 'Passport room: Blobby is hungry', 'room-stinky': 'Passport room: Blobby needs a bath',
+      'room-petting': 'Passport room: Blobby being patted', 'room-bath': 'Passport room: bath time', 'room-desk': 'Passport room with Blobby at the desk' }[screen];
+    const img = $('device-screen');
+    if (!img.src.endsWith(`/${screen}.png`)) { img.src = `/assets/images/blobby/listing/screens/${screen}.png`; img.alt = alt; }
+    $('device-note').textContent = beforeImport
+      ? 'Started from a sample Passport save (Lv 7, Sea Glass, Lime in Clay, Cowboy Hat). Each side keeps its own copy until sync exists.'
+      : 'Not connected. This VS Code has its own Blobby with the same rules. The screen shows the matching Passport view.';
+    $('import').textContent = beforeImport ? 'Undo import' : 'Apply sample Passport save';
+  }
+  function render() {
+    win.dataset.room = roomOn ? 'on' : 'off';
+    win.dataset.compact = compact;
+    document.querySelectorAll('[data-scenario]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scenario === scenario));
+    $('room-toggle').setAttribute('aria-pressed', !roomOn);
+    $('compact').setAttribute('aria-pressed', compact);
+    $('motion').setAttribute('aria-pressed', motionOff);
+    const waiting = scenario === 'waiting';
+    $('home-row').classList.toggle('selected', !opened);
+    $('peer-row').classList.toggle('selected', opened);
+    $('home-status').textContent = working() ? '◌' : '○';
+    $('peer-status').textContent = waiting ? '◆' : '○';
+    $('peer-status').classList.toggle('amber', waiting);
+    $('tab-title').textContent = opened ? 'Check release artifacts' : 'Polish the release notes';
+    $('request').textContent = opened ? 'Check the Windows package before release.' : 'Could you check the release notes for anything users might miss?';
+    $('response-title').textContent = opened ? 'Which package should I verify?' : working() ? 'Checking the upgrade notes' : 'One note to make clearer';
+    $('response').textContent = opened ? 'Choose the signed installer or the portable archive to continue.' : working() ? 'I’m comparing the migration steps with the current release guide.' : 'The migration step matters to existing installs. I’d put it under Upgrading rather than burying it in Fixes.';
+    $('trace').textContent = opened ? 'Input needed' : '✓ Read release-notes.md　·　✓ Checked the upgrade guide';
+    $('cue').hidden = !roomOn || !waiting || opened;
+    const mood = P.mood(pet), n = needs();
+    $('caption').textContent = pet.sleeping ? 'Lights off: Blobby naps on the bean bag and the room dims. Work status still shows on the desk and in the session list. Click Blobby or choose Lights on to wake.'
+      : scenario === 'away' ? 'You stepped away, so Blobby naps on the bean bag. Click to wake, or focus the composer to bring Blobby back.'
+      : waiting && !opened ? 'Another session needs a decision: the desk lamp turns amber and the cue opens that session only when you choose.'
+      : scenario === 'working' ? 'Native work poses still win while an agent works. Care stays available from the menu and panel.'
+      : mood === 'glitchy' ? 'Blobby is Glitchy and dizzy. Right-click › Patch, as the red lamp asks on the Passport.'
+      : n ? 'The room shows what Blobby needs, as on the Passport: an empty bowl, stink lines, dust bunnies and bugs.'
+      : 'Click Blobby to Pat. Press and hold to Hug. Right-click for care, Drops, Closet, Room and Stats.';
+    renderRoom();
+    renderPanel();
+    renderDevice();
+    showPose(currentPose());
+    if (!travel && !drag) place(point(where));
+    const p = petEl.getBoundingClientRect(), root = session.getBoundingClientRect();
+    $('fx').style.left = petEl.style.left;
+    $('fx').style.top = `${p.top - root.top - 6}px`;
+    $('stink').hidden = !(n & P.NEED.dirty) || !!travel;
+    $('stink').style.left = petEl.style.left;
+    $('stink').style.top = `${p.top - root.top + 4}px`;
+  }
+
+  document.querySelectorAll('[data-scenario]').forEach(b => b.addEventListener('click', () => {
+    scenario = b.dataset.scenario;
+    opened = false;
+    if (scenario !== 'away') perched = false;
+    render();
+    settle();
+  }));
+  $('time').addEventListener('click', () => {
+    const before = structuredClone(pet);
+    P.tick(pet, 3);
+    const text = pet.sleeping && !before.sleeping ? `3 hours later · ${diff(before)} · Blobby fell asleep` : diff(before) ? `3 hours later · ${diff(before)}` : '3 hours later · Asleep, so nothing changed';
+    result = { ok: true, text };
+    bubble(text);
+    render();
+    settle();
+  });
+  $('room-toggle').addEventListener('click', () => { roomOn = !roomOn; cancelTravel(); render(); settle(); });
+  $('compact').addEventListener('click', () => { compact = !compact; cancelTravel(); render(); settle(); });
+  $('motion').addEventListener('click', () => { motionOff = !motionOff; cancelTravel(); render(); settle(); });
+  $('cue').addEventListener('click', () => { opened = true; render(); $('response-title').focus(); });
+  composer.addEventListener('focus', () => {
+    if (scenario === 'away') scenario = 'arrive';
+    perched = false;
+    render();
+    settle();
+  });
+  composer.addEventListener('input', render);
+  $('import').addEventListener('click', () => {
+    if (beforeImport) { pet = beforeImport; beforeImport = undefined; }
+    else {
+      beforeImport = pet;
+      const s = SAMPLE_SAVE.pet;
+      pet = { ...P.newPet(), ...s, outfit: [...s.outfit], decor: [...s.decor, ...s.roomDecor] };
+    }
+    drops = [];
+    result = undefined;
+    render();
+    settle();
+  });
+  media.addEventListener('change', () => { cancelTravel(); render(); settle(); });
+  new ResizeObserver(() => { closeMenu(); cancelTravel(); if (where !== wantedPlace()) where = wantedPlace(); render(); }).observe(session);
+  render();
+</script>

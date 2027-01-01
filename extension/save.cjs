@@ -31,6 +31,16 @@ function validateSave(bytes) {
     return { format: data.format, version: data.version, pet };
 }
 
+function projectPassportChoices(bytes) {
+    const { pet } = validateSave(bytes);
+    // shortcut: only two choices for the proof; expand from the Passport catalog when more choices are needed.
+    // In the v1 export, gear is outfit[3] and plant is roomDecor[4] (bed and rug are separate).
+    return {
+        gear: pet.outfit[3] === 2 ? 'gear.cowboy-hat' : undefined,
+        plant: pet.roomDecor?.[4] === 1 ? 'plant.lime-in-clay' : undefined,
+    };
+}
+
 async function createGist(save, token, fetcher = fetch) {
     const response = await fetcher('https://api.github.com/gists', {
         method: 'POST',
@@ -55,4 +65,4 @@ async function createGist(save, token, fetcher = fetch) {
     return url.toString();
 }
 
-module.exports = { validateSave, createGist };
+module.exports = { validateSave, projectPassportChoices, createGist };

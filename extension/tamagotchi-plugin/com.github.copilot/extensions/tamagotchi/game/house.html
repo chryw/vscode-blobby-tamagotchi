@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blobby’s house · design study 08</title>
+<link rel="stylesheet" href="house.css">
+<header class="intro">
+    <p class="eyebrow">Blobby / Design study 08 · interactive host mockup</p>
+    <h1>The Agents window is Blobby’s house</h1>
+    <p>The office opens onto a reading nook and a glasshouse. Blobby travels between them in the canvas.
+        The session shows the house itself, never a copy of the pet. Chat is still for work.</p>
+</header>
+<div class="controls" role="group" aria-label="Agents">
+    <small>Agents</small>
+    <button data-agents="rest" aria-pressed="true">Idle</button>
+    <button data-agents="working" aria-pressed="false">Working</button>
+    <button data-agents="waiting" aria-pressed="false">Needs input</button>
+</div>
+<div class="controls" role="group" aria-label="Review controls">
+    <small>Review</small>
+    <button data-hour="" aria-pressed="true">Now</button>
+    <button data-hour="6" aria-pressed="false">Dawn</button>
+    <button data-hour="12" aria-pressed="false">Day</button>
+    <button data-hour="18" aria-pressed="false">Dusk</button>
+    <button data-hour="23" aria-pressed="false">Night</button>
+    <button id="motion" aria-pressed="false">Reduce motion</button>
+    <button id="tint" aria-pressed="true">Tint window</button>
+    <button id="house" aria-pressed="true">House on</button>
+</div>
+<div class="controls" role="group" aria-label="Send Blobby, same as the canvas buttons">
+    <small>Send</small>
+    <button data-place="office">Office</button>
+    <button data-place="nook">Reading nook</button>
+    <button data-place="greenhouse">Glasshouse</button>
+</div>
+<p id="caption" role="status"></p>
+
+<div class="stage" id="stage">
+    <div class="window" id="window">
+        <div class="titlebar">
+            <span aria-hidden="true">☰　◧　‹　›</span>
+            <p class="command">vscode-blobby-tamagotchi　⑂ blobby-house</p>
+            <span class="right">Create PR　⋯　—　▢　✕</span>
+        </div>
+        <div class="layout">
+            <aside class="sidebar" aria-label="Sessions">
+                <p class="item">＋　New Session</p>
+                <p class="item">◷　Automations</p>
+                <p class="item">▧　Canvases</p>
+                <p class="item">◇　Customizations</p>
+                <p class="head">SESSIONS</p>
+                <p class="item folder">▾　vscode-blobby-tamagotchi</p>
+                <p class="row selected"><span id="home-status">○</span>Polish the release notes</p>
+                <p class="row"><span id="peer-status">○</span>Check release artifacts</p>
+                <p class="row"><span>✓</span>Update the changelog</p>
+                <p class="row"><span>✓</span>Tidy the field notes</p>
+            </aside>
+            <section class="session" id="session" aria-label="Session: Polish the release notes">
+                <div class="session-head"><span>Polish the release notes</span><span aria-hidden="true">⋯</span></div>
+                <div class="transcript">
+                    <p class="request">Could you check the release notes for anything users might miss?</p>
+                    <div class="response">
+                        <p class="trace">✓ Read release-notes.md　·　✓ Checked the upgrade guide</p>
+                        <p>The migration step matters to existing installs. I’d move it under <strong>Upgrading</strong>
+                            and link the upgrade guide from the first paragraph.</p>
+                        <p>Everything else reads clearly. Want me to make that change?</p>
+                    </div>
+                    <p class="request">Yes, and add a note about the new defaults.</p>
+                    <div class="response" id="live"><p class="trace">✓ Edited release-notes.md</p><p>Done. The note is under Upgrading.</p></div>
+                </div>
+                <div class="dock">
+                    <div class="input">
+                        <input id="composer" aria-label="Chat with Copilot" placeholder="Ask a follow-up, or type / for commands" autocomplete="off">
+                        <p class="input-tools"><span>＋　◎ Agent　·　Claude</span><span>➤</span></p>
+                    </div>
+                </div>
+            </section>
+            <section class="editor" aria-label="Tamagotchi canvas">
+                <div class="tabs"><span class="tab">▧ Tamagotchi</span><span aria-hidden="true">⋯　✕</span></div>
+                <iframe id="game" title="Playable Blobby Tamagotchi" src="/"></iframe>
+            </section>
+            <nav class="activity" aria-label="Right activity bar"><span>▤</span><span class="on">▧</span><span>⎇</span></nav>
+        </div>
+    </div>
+</div>
+
+<section class="how" aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <ol>
+        <li><strong>Play in the canvas.</strong> Use the Pocket Menu on the bottom screen to open Closet, Room or Study. Changes preview in place.</li>
+        <li><strong>Walk through the house.</strong> The visit is saved with the game. The shared palette, office threshold and continuous floor connect the office, nook and glasshouse.</li>
+        <li><strong>VS Code tiles Blobby's wallpaper natively.</strong> With Blobby Tamagotchi Bridge installed, use <em>Blobby Tamagotchi: Workspace Appearance</em> to connect the chat backdrop or open the read-only house as a separate panel. Native Blobby stays where it is.</li>
+    </ol>
+    <table>
+        <caption>What crosses from the game to the hallway</caption>
+        <thead><tr><th>In the canvas</th><th>In the hallway</th></tr></thead>
+        <tbody>
+            <tr><td>Wallpaper, floor, curtains, plant, clock, rug</td><td>Same choices, drawn at hallway scale</td></tr>
+            <tr><td>Lights off (Sleep)</td><td>Hallway darkens; the doorway shows a nightlight</td></tr>
+            <tr><td>Drops waiting</td><td>Parachute crates by the door, up to 2</td></tr>
+            <tr><td>Clean needed</td><td>Dust bunnies roll along the floor</td></tr>
+            <tr><td>Study notes read, rank</td><td>Books on the shelf and a ribbon on the plaque (wide windows)</td></tr>
+            <tr><td>Agents working or needing input</td><td>Reading lamp glows blue or amber</td></tr>
+        </tbody>
+    </table>
+    <p class="muted">The hallway shows only the choices above.
+        Reduced motion turns the hallway still. High contrast themes hide chat backgrounds natively.</p>
+</section>
+<script type="module" src="house.mjs"></script>
+</html>

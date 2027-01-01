@@ -1,0 +1,30 @@
+{
+  "name": "Blobby Tamagotchi",
+  "type": "dark",
+  "colors": {
+    "foreground": "#d9e3d7",
+    "descriptionForeground": "#a7b9b1",
+    "focusBorder": "#f2c084",
+    "editor.background": "#141a26",
+    "editor.foreground": "#d9e3d7",
+    "sideBar.background": "#172323",
+    "sideBar.foreground": "#c7e0bc",
+    "activityBar.background": "#172323",
+    "activityBar.foreground": "#e4efd2",
+    "activityBar.inactiveForeground": "#9fb79a",
+    "activityBar.activeBorder": "#f2c084",
+    "titleBar.activeBackground": "#172323",
+    "titleBar.activeForeground": "#e4efd2",
+    "titleBar.inactiveBackground": "#182020",
+    "titleBar.inactiveForeground": "#adbdb7",
+    "statusBar.background": "#243a33",
+    "statusBar.foreground": "#e4efd2",
+    "panel.background": "#182526",
+    "panel.border": "#3c5249",
+    "editorGroupHeader.tabsBackground": "#172323",
+    "tab.activeBackground": "#141a26",
+    "tab.activeForeground": "#f3e5b9",
+    "tab.inactiveBackground": "#192727",
+    "tab.inactiveForeground": "#a7b9b1"
+  }
+}

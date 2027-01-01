@@ -66,6 +66,9 @@ R = dict(  # light -> deep
     cork=ramp(0xd9b47a, 0xc29a5e, 0xa47f48, 0x7d5f34),
     metal=ramp(0x5c6370, 0x454b55, 0x30353d, 0x202429),
 )
+LIGHT_WALL = ramp(0xc9d9db, 0xb5c9d0, 0xa2bac3, 0x8ea9b7)
+LIGHT_PANEL = ramp(0x9db6bf, 0x708e9e, 0x608192)
+LIGHT_OAK = ramp(0xd0a47c, 0xb58a63, 0xa47b58, 0x926b4b, 0x6c5141)
 
 # Room decor: index 0 is the starter. Warm or neutral rugs keep blue Blobby readable.
 BEDS = [
@@ -74,6 +77,8 @@ BEDS = [
     ("Sunset Beanbag", ramp(0xffc48a, 0xf59a52, 0xd4743a, 0x9e522a)),
     ("Rose Beanbag", ramp(0xf7b3cf, 0xe882ac, 0xc65d8b, 0x924266)),
 ]
+# The canvas Office's own rug (it spreads the furniture and lays this one in the open floor).
+SPREAD_RUG = ramp(0x807b90, 0x48475f, 0x575568, 0x646078, 0x38384f)
 RUGS = [
     ("Oatmeal Rug", ramp(0xf1e6cc, 0xd8c7a3, 0xc2ae86, 0xa8936b, 0x8a7552)),
     ("Dark Mode Rug", ramp(0x9aa3ae, 0x6c7581, 0x545c67, 0x40464f, 0x2e333a)),
@@ -87,31 +92,55 @@ class Canvas:
         self.im = Image.new("RGBA", (w, h), fill)
         self.d = ImageDraw.Draw(self.im)
         self.depth = 0.0  # 0 = foreground; higher values fade into FOG
+        self.ox = 0  # cells the room sits right of the canvas edge on wide canvases
+        # Room objects: every pixel drawn after mark(name) also lands in that object's cover mask, so the canvas can
+        # layer, stack and highlight each object on its own. Objects in `skip` are left out of the picture entirely.
+        self.obj, self.objects, self.skip = None, {}, set()
+
+    def mark(self, name=None):
+        self.obj = name
+        if name and name not in self.objects:
+            mask = Image.new("1", self.im.size)
+            self.objects[name] = (mask, ImageDraw.Draw(mask))
 
     def col(self, c):
         c = P[c] if isinstance(c, str) else c
         k = self.depth
         return tuple(round(a + (b - a) * k) for a, b in zip(c[:3], FOG)) if k else c[:3]
 
+    def box(self, box, fill):
+        if self.obj in self.skip:
+            return
+        self.d.rectangle(box, fill=fill)
+        if self.obj:
+            self.objects[self.obj][1].rectangle(box, fill=1)
+
     def r(self, x, y, w, h, c, s=S):
         if w > 0 and h > 0:
-            self.d.rectangle([x * s, y * s, (x + w) * s - 1, (y + h) * s - 1], fill=self.col(c))
+            x += self.ox * S // s
+            self.box([x * s, y * s, (x + w) * s - 1, (y + h) * s - 1], self.col(c))
 
     def spr(self, rows, ink, x, y, s=S):
         for j, row in enumerate(rows):
             for i, ch in enumerate(row):
                 if ch not in ". ":
-                    self.d.rectangle([x + i * s, y + j * s, x + (i + 1) * s - 1, y + (j + 1) * s - 1],
-                                     fill=self.col(ink[ch]))
+                    x0 = x + self.ox * S + i * s
+                    self.box([x0, y + j * s, x0 + s - 1, y + (j + 1) * s - 1], self.col(ink[ch]))
+
+    def done(self):
+        """The picture, carrying its objects in drawing order as (name, cover mask)."""
+        self.mark()
+        self.im.objects = [(name, mask) for name, (mask, _) in self.objects.items()]
+        return self.im
 
 
-def gradient_rows(c, y0, y1, colors):
+def gradient_rows(c, y0, y1, colors, x0=0, w=60):
     n = y1 - y0
     for i in range(n):
         t = i / max(1, n - 1) * (len(colors) - 1)
         a, b = colors[int(t)], colors[min(len(colors) - 1, int(t) + 1)]
         f = t - int(t)
-        c.r(0, y0 + i, 60, 1, tuple(round(x + (y - x) * f) for x, y in zip(a, b)))
+        c.r(x0, y0 + i, w, 1, tuple(round(x + (y - x) * f) for x, y in zip(a, b)))
 
 
 # ---------------------------------------------------------------- geometry shared with the firmware
@@ -132,18 +161,56 @@ MONITOR_DEPTH = 0.3
 CLOCK_DEPTH = 0.38
 
 
-def room(night=False, lamp=None, bed=0, rug=0, **colors):
-    c = Canvas(fill=FOG + (255,))
+def first(start, lo, step):
+    """The first x >= lo on the grid start + k * step, so wide canvases keep the room's own pattern phase."""
+    return start - (start - lo) // step * step
+
+
+def window_light(draw, o, x0, x1, top, depth, lean, alpha, panes=2):
+    """Sunlight on the floor as whole art pixels: pane-shaped rows that step sideways and fade, never a smooth wedge."""
+    gap = (x1 - x0) // panes
+    for i in range(depth):
+        a = round(alpha * (1 - i / depth))
+        if a <= 0 or i == depth // 2:  # the transom's shadow crosses the patch once
+            continue
+        shift = (i * lean) // depth
+        for p in range(panes):
+            left, right = x0 + p * gap + shift + 1, x0 + (p + 1) * gap + shift - 1
+            draw.rectangle([o + left * S, (top + i) * S, o + right * S - 1, (top + i + 1) * S - 1], fill=(255, 240, 200, a))
+
+
+def woven_mat(c, x, y, w, h, colors):
+    thread, hem, center, border, edge = colors
+    c.r(x + 1, y + 1, w - 2, h, edge)
+    c.r(x, y + 1, w, h - 2, hem)
+    c.r(x + 1, y, w - 2, h - 1, border)
+    c.r(x + 3, y + 2, w - 6, h - 4, center)
+    for i in range(x + 4, x + w - 3, 3):
+        c.r(i, y + 1, 1, 1, thread)
+        c.r(i, y + h - 2, 1, 1, thread)
+
+
+def room(night=False, lamp=None, bed=0, rug=0, cols=60, ox=0, extra_floor=0, vignette=True, spread=False, window_pool=True, **colors):
+    """The room; `cols` > 60 widens the canvas, continuing wall, wainscot and floor around the room at cell `ox`.
+
+    `spread` is the canvas layout: the beanbag moves to the front corner, a smaller rug lies on the open floor between
+    the closet and the desk, and the food bowl stays in the Lounge, so the middle of the floor is left for Blobby.
+    The Passport keeps the default layout, which its crops depend on."""
+    height = H + extra_floor * S
+    c = Canvas(w=cols * S, h=height, fill=FOG + (255,))
+    c.ox = ox
+    lo, hi = -ox, cols - ox
     wl = colors.get("wall", R["wall"])
-    gradient_rows(c, 0, 34, [wl[3], wl[2], wl[1]])
+    gradient_rows(c, 0, 34, [wl[3], wl[2], wl[1]], lo, cols)
     for y in range(2, 34, 4):
-        for x in range((y // 4) % 2 * 2, 60, 4):
+        for x in range(first((y // 4) % 2 * 2, lo, 4), hi, 4):
             c.r(x, y, 1, 1, tuple(v + 6 for v in wl[2]))
-    c.r(0, 34, 60, 1, R["panel"][0])
-    c.r(0, 35, 60, 11, R["panel"][1])
-    for x in range(2, 60, 8):
-        c.r(x, 36, 6, 9, R["panel"][2])
-        c.r(x, 36, 6, 1, R["panel"][0])
+    panel = colors.get("panel", R["panel"])
+    c.r(lo, 34, cols, 1, panel[0])
+    c.r(lo, 35, cols, 11, panel[1])
+    for x in range(first(2, lo, 8), hi, 8):
+        c.r(x, 36, 6, 9, panel[2])
+        c.r(x, 36, 6, 1, panel[0])
     c.depth = 0.38
     fr = R["frame"]
     skyc = R["sky_night"] if night else colors.get("sky_day", R["sky_day"])
@@ -158,7 +225,7 @@ def room(night=False, lamp=None, bed=0, rug=0, **colors):
     else:
         c.spr([".mm", "mM.", "mM.", ".mm"], {"m": "moon", "M": (220, 200, 140)}, 15 * S, 9 * S)
         for sx, sy in ((7, 9), (11, 17), (17, 19), (8, 21), (13, 12)):
-            c.d.rectangle([sx * S, sy * S, sx * S + 1, sy * S + 1], fill=c.col("star"))
+            c.r(sx * 2, sy * 2, 1, 1, "star", s=2)
     c.r(12, 7, 2, 16, fr[1])
     c.r(13, 7, 1, 16, fr[2])
     c.r(5, 14, 16, 1, fr[1])
@@ -176,14 +243,15 @@ def room(night=False, lamp=None, bed=0, rug=0, **colors):
     c.r(26, 22, 12, 1, w[3])
     c.r(27, 23, 1, 1, w[4])
     c.r(36, 23, 1, 1, w[4])
-    for i, (lo, hi) in enumerate(((0xa34c4c, 0xd16969), (0x2f8f80, 0x4ec9b0), (0xa8a86e, 0xdcdcaa), (0x8e5a8c, 0xc586c0))):
+    for i, (dark, light) in enumerate(((0xa34c4c, 0xd16969), (0x2f8f80, 0x4ec9b0), (0xa8a86e, 0xdcdcaa), (0x8e5a8c, 0xc586c0))):
         h = 5 - (i % 2)
-        c.r(27 + i * 2, 21 - h, 2, h, hexc(hi))
-        c.r(28 + i * 2, 21 - h, 1, h, hexc(lo))
+        c.r(27 + i * 2, 21 - h, 2, h, hexc(light))
+        c.r(28 + i * 2, 21 - h, 1, h, hexc(dark))
     c.spr(["gggG", ".gG.", ".gG.", "BBBB"], {"g": "gold", "G": "gold_lo", "B": w[3]}, 34 * S, 17 * S)
-    # clock face; the firmware draws the hands from the real time
+    c.mark("clock")  # clock face; the firmware draws the hands from the real time
     c.spr(["..ffff..", ".fwwwwF.", "fwwwwwwF", "fwwwwwwF", "fwwwwwwF", "fwwwwwwF", ".FwwwwF.", "..FFFF.."],
           {"f": colors.get("clock", fr[0]), "F": fr[2], "w": (214, 222, 232)}, CLOCK[0] * S, CLOCK[1] * S)
+    c.mark("corkboard")
     ck = R["cork"]
     c.r(41, 6, 16, 12, w[3])
     c.r(41, 6, 16, 1, w[1])
@@ -193,33 +261,41 @@ def room(night=False, lamp=None, bed=0, rug=0, **colors):
         c.r(x + 1, y + 1, 3, 3, ck[3])
         c.r(x, y, 3, 3, col)
         c.r(x + 1, y, 1, 1, "bug")
+    c.mark()
     c.depth = 0.3
-    c.r(0, 46, 60, 1, fr[1])
-    c.r(0, 47, 60, 1, fr[3])
+    c.r(lo, 46, cols, 1, fr[1])
+    c.r(lo, 47, cols, 1, fr[3])
     floor = colors.get("floor", w)
-    for row, y in enumerate(range(48, 80, 4)):
+    for row, y in enumerate(range(48, 80 + extra_floor, 4)):
         c.depth = max(0.0, 0.42 - row * 0.06)
-        rnd = random.Random(row * 7)
+        rnd, wide = random.Random(row * 7), random.Random(row * 7 + 1)
         off = 7 if row % 2 else 0
-        for x in range(off - 14, 60, 14):
-            tone = floor[1 + rnd.randrange(3)]
-            x0, span = max(0, x), min(14, 60 - x) if x >= 0 else 14 + x
+        tones = {x: floor[1 + rnd.randrange(3)] for x in range(off - 14, 60, 14)}
+        for x in range(first(off - 14, lo - 13, 14), hi, 14):
+            tone = tones[x] if x in tones else floor[1 + wide.randrange(3)]
+            x0, span = max(lo, x), min(14, hi - x) if x >= lo else 14 + x - lo
             c.r(x0, y, span, 4, tone)
             c.r(x0, y, span, 1, floor[0] if tone == floor[1] else floor[1])
-            if x >= 0:
+            if x >= lo:
                 c.r(x, y, 1, 4, floor[4])
-        c.r(0, y + 3, 60, 1, floor[4])
+        c.r(lo, y + 3, cols, 1, floor[4])
     c.depth = 0.0
-    sh = Image.new("RGBA", (W, H))
+    sh = Image.new("RGBA", c.im.size)
     sd = ImageDraw.Draw(sh)
-    sd.rectangle([0, 48 * S, W, 50 * S - 1], fill=FOG + (120,))
-    sd.rectangle([0, 50 * S, W, 52 * S - 1], fill=FOG + (50,))
-    if not night:  # window light pooling on the floor
-        sd.polygon([(5 * S, 48 * S), (21 * S, 48 * S), (30 * S, 66 * S), (12 * S, 66 * S)], fill=(255, 240, 200, 26))
-    sd.rectangle([37 * S, 48 * S, 60 * S, 55 * S], fill=FOG + (80,))
-    sd.ellipse([1 * S, 60 * S, 17 * S, 64 * S], fill=FOG + (110,))
-    sd.ellipse([0, 52 * S, 7 * S, 54 * S], fill=FOG + (90,))
+    o = ox * S
+    sd.rectangle([0, 48 * S, cols * S, 50 * S - 1], fill=FOG + (120,))
+    sd.rectangle([0, 50 * S, cols * S, 52 * S - 1], fill=FOG + (50,))
+    if not night and window_pool:
+        window_light(sd, o, 4, 22, 49, 14, 6, 34)
+    sd.rectangle([o + 37 * S, 48 * S, o + 60 * S, 55 * S], fill=FOG + (80,))
+    bx, by = (44, 70) if spread else (2, 56)
+    sd.ellipse([o + (bx - 1) * S, (by + 4) * S, o + (bx + 15) * S, (by + 8) * S], fill=FOG + (110,))
+    sd.ellipse([o, 52 * S, o + 7 * S, 54 * S], fill=FOG + (90,))
     c.im.alpha_composite(sh)
+    if spread:
+        rg = RUGS[rug][1] if rug else SPREAD_RUG
+        woven_mat(c, 27, 66, 26, 10, rg)
+    c.mark("computer")  # desk, monitor, mug and status lamp
     c.depth = 0.22
     for y, k in ((43, 0), (44, 1), (45, 2), (46, 3)):
         c.r(37, y, 23, 1, w[k])
@@ -236,6 +312,7 @@ def room(night=False, lamp=None, bed=0, rug=0, **colors):
     c.r(56, 39, 3, 4, (214, 222, 232))
     c.r(58, 39, 1, 4, (160, 170, 182))
     c.r(56, 39, 3, 1, "coffee")
+    c.mark()
     c.depth = 0.16
     lf, pt = colors.get("leaf", R["leaf"]), colors.get("pot", R["pot"])
     c.spr(["..b.c..", ".abcbc.", "cabacbd", "bcbcadc", ".dcbcd.", "..dcd.."],
@@ -245,41 +322,47 @@ def room(night=False, lamp=None, bed=0, rug=0, **colors):
     c.r(1, 47, 1, 6, pt[0])
     c.r(5, 47, 1, 6, pt[2])
     c.r(1, 52, 5, 1, pt[3])
+    c.mark("beanbag")
     bg = BEDS[bed][1]
     c.spr(["...bbbbbbb...", ".baabbbbbbcc.", "babbbbbbbbccd", "bbbbbbbbbccdd", "cbbbbbbbcccdd", ".ddddddddddd."],
-          {"a": bg[0], "b": bg[1], "c": bg[2], "d": bg[3]}, 2 * S, 56 * S)
+          {"a": bg[0], "b": bg[1], "c": bg[2], "d": bg[3]}, bx * S, by * S)
+    c.mark("computer")
     c.depth = 0.0
     lampc = {"green": "lamp_g", "red": "lamp_r", "yellow": "lamp_y"}.get(lamp)
     if lampc:
-        glow = Image.new("RGBA", (W, H))
-        ImageDraw.Draw(glow).ellipse([36 * S, 37 * S, 44 * S, 45 * S], fill=P[lampc] + (40,))
+        glow = Image.new("RGBA", c.im.size)
+        ImageDraw.Draw(glow).ellipse([o + 36 * S, 37 * S, o + 44 * S, 45 * S], fill=P[lampc] + (40,))
         c.im.alpha_composite(glow)
         c.spr([".LL.", "LhLL", "LLLL", "bbbb"], {"L": lampc, "h": "white", "b": mt[2]}, LAMP[0] * S, LAMP[1] * S)
     else:
         c.depth = 0.22
         c.spr([".LL.", "LLLL", "LLLL", "bbbb"], {"L": mt[1], "b": mt[2]}, LAMP[0] * S, LAMP[1] * S)
         c.depth = 0.0
-    rg = RUGS[rug][1]
-    c.r(14, 68, 32, 8, rg[1])
-    c.r(12, 69, 36, 6, rg[1])
-    c.r(15, 69, 30, 6, rg[3])
-    c.r(13, 70, 34, 4, rg[3])
-    c.r(15, 70, 30, 1, rg[2])
-    c.r(15, 72, 30, 1, rg[2])
-    c.r(13, 74, 34, 1, rg[4])
-    c.r(14, 75, 32, 1, rg[4])
-    for x in range(17, 44, 4):
-        c.r(x, 71, 1, 1, rg[0])
-        c.r(x + 2, 73, 1, 1, rg[4])
-    c.r(5, 72, 8, 1, "bowl")
-    c.r(6, 73, 6, 2, "bowl")
-    c.r(6, 74, 6, 1, "bowl_lo")
-    vg = Image.new("RGBA", (W, H))
-    vd = ImageDraw.Draw(vg)
-    for i in range(6):
-        vd.rectangle([i * 4, i * 4, W - 1 - i * 4, H - 1 - i * 4], outline=FOG + (60 - i * 10,), width=4)
-    c.im.alpha_composite(vg)
-    return c.im
+    c.mark()
+    if not spread:
+        rg = RUGS[rug][1]
+        x0, y0, rw = 12, 68, 36
+        c.r(x0 + 2, y0, rw - 4, 8, rg[1])
+        c.r(x0, y0 + 1, rw, 6, rg[1])
+        c.r(x0 + 3, y0 + 1, rw - 6, 6, rg[3])
+        c.r(x0 + 1, y0 + 2, rw - 2, 4, rg[3])
+        c.r(x0 + 3, y0 + 2, rw - 6, 1, rg[2])
+        c.r(x0 + 3, y0 + 4, rw - 6, 1, rg[2])
+        c.r(x0 + 1, y0 + 6, rw - 2, 1, rg[4])
+        c.r(x0 + 2, y0 + 7, rw - 4, 1, rg[4])
+        for x in range(x0 + 5, x0 + rw - 4, 4):
+            c.r(x, y0 + 3, 1, 1, rg[0])
+            c.r(x + 2, y0 + 5, 1, 1, rg[4])
+        c.r(5, 72, 8, 1, "bowl")
+        c.r(6, 73, 6, 2, "bowl")
+        c.r(6, 74, 6, 1, "bowl_lo")
+    if vignette:  # the device frame's edge; wide canvases continue the room instead
+        vg = Image.new("RGBA", c.im.size)
+        vd = ImageDraw.Draw(vg)
+        for i in range(6):
+            vd.rectangle([i * 4, i * 4, cols * S - 1 - i * 4, height - 1 - i * 4], outline=FOG + (60 - i * 10,), width=4)
+        c.im.alpha_composite(vg)
+    return c.done()
 
 
 def fogged(name_or_rgb, depth):
@@ -422,8 +505,9 @@ ICONS = ["cake", "gamepad", "waves", "brush", "potion", "lightbulb", "briefcase"
          "cookie", "brush-cleaning", "briefcase-medical", "hard-hat", "laptop-minimal"]
 
 
-def crop(im, key):
+def crop(im, key, ox=0):
     x, y, w, h = CROPS[key]
+    x += ox
     return im.crop((x * S, y * S, (x + w) * S, (y + h) * S))
 
 
