@@ -101,7 +101,7 @@ before submitting:
   content, fork-private business rules, or fork-only assets that `fork-guide.md`
   says must not be proposed back to upstream. Do **not** submit these upstream;
   record them as a local documentation change instead (see
-  [`docs/fork-guide.md`](../../docs/fork-guide.md) and the fork README / `docs/assets/`).
+  [`docs/fork-guide.md`](../../../docs/fork-guide.md) and the fork README / `docs/assets/`).
 
 Route each entry according to this split; do not send fork-specific
 customization to the upstream PR.

@@ -10,7 +10,7 @@
   "capabilities": { "agentsWindow": { "supported": true } },
   "activationEvents": ["onStartupFinished"],
   "main": "./extension.cjs",
-  "scripts": { "test": "node --test", "prototype": "node prototype/serve.cjs" },
+  "scripts": { "test": "node --test", "prototype": "node ../prototype/serve.cjs" },
   "dependencies": { "ws": "^8.18.3" },
   "contributes": {
     "themes": [

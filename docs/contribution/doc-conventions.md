@@ -79,10 +79,10 @@ require rewriting or translating the original upstream documents.
 
 ## Placement
 
-- Keep the tracked repository root limited to the English-only AI entry point (`AGENTS.md`), optional fork README files, license/build manifests, and ESP-IDF configuration.
+- Keep the tracked repository root limited to the bilingual AI entry point (`AGENTS.md`), optional fork README files, license/build manifests, and ESP-IDF configuration. The full AI policy and routing live in `.github/copilot-instructions.md`.
 - Put project documentation and history in `docs/`, grouped by contribution, development, hardware, and software responsibility.
 - Put GitHub-recognized community files, templates, issue forms, and workflows in `.github/`.
-- Put reusable binary/source assets in `assets/`, project skills in `skills/`, and automation in `tools/`.
+- Put reusable binary/source assets in `assets/`, project skills in `.github/skills/`, and automation in `tools/`.
 - Repository checks reject additional root Markdown. Do not add a root document merely for visibility; link it from `docs/README.md` instead.
 - Root README scope follows the branch model. The `main` README catalogs the applications hosted on other branches; when development happens directly on `main`, it describes `main`'s own functionality instead. Every other branch's root README describes only that branch's application and must not list or advertise other branches' applications.
 

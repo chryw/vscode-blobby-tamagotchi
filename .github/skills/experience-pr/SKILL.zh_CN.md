@@ -76,7 +76,7 @@ comm -23 \
   作为 PR 提交到上游 `FoloToy/ai-passport`。
 - **留在 fork：纯 fork 产品定制** —— 产品定制内容、fork 私有的业务规则、或 fork 专属资源，
   按 `fork-guide.md` 的规定**不得**提交回上游。这些**不要**提交上游；作为本地文档变更记录即可
-  （见 [`docs/fork-guide.md`](../../docs/fork-guide.zh_CN.md) 与 fork README / `docs/assets/`）。
+  （见 [`docs/fork-guide.md`](../../../docs/fork-guide.zh_CN.md) 与 fork README / `docs/assets/`）。
 
 按这个分流为每条经验定归属；不要把 fork 专属定制塞进上游 PR。
 

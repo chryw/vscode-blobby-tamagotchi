@@ -4,14 +4,16 @@ on:
   pull_request:
     paths-ignore:
       - "docs/**"
-      - "skills/**"
+      - ".github/skills/**"
+      - ".github/copilot-instructions*.md"
       - "*.md"
   push:
     branches:
       - main
     paths-ignore:
       - "docs/**"
-      - "skills/**"
+      - ".github/skills/**"
+      - ".github/copilot-instructions*.md"
       - "*.md"
   workflow_dispatch:
 

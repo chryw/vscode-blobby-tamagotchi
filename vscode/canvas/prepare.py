@@ -269,7 +269,7 @@ for key, scene in PLACES:
 
 # Blobby Bridge's chat backdrop: each room as one full scene at the canvas's own scale (1 room pixel per CSS pixel),
 # ceiling to a short run of floor, by day and by night.
-backdrop = ROOT / "extension" / "backdrop"
+backdrop = ROOT / "vscode" / "bridge" / "backdrop"
 backdrop.mkdir(exist_ok=True)
 scene_stage = dict(cols=COLS, ox=OX, extra_floor=16, vignette=False)
 for key, scene in (("office", lambda **o: office_art(spread=True, **o)), *PLACES):
@@ -314,11 +314,11 @@ gear = [None] + [{
     "looks": [sprites.look_colors(color) for _, color in sprites.LOOKS],
 }, separators=(",", ":")), encoding="utf-8")
 
-for source in ("extension/pet.cjs", "extension/house.cjs", "extension/sources.cjs", "assets/fonts/VT323-Regular.ttf",
+for source in ("vscode/bridge/pet.cjs", "vscode/bridge/house.cjs", "vscode/bridge/sources.cjs", "assets/fonts/VT323-Regular.ttf",
                "assets/fonts/OFL.txt", "assets/blobby/NOTICE.md", "assets/icons/LICENSE-lucide", "LICENSE"):
     shutil.copyfile(ROOT / source, target / Path(source).name)
 ws = Path(subprocess.check_output(
-    ["node", "-p", "require.resolve('ws/package.json')"], cwd=ROOT / "extension", text=True).strip()).parent
+    ["node", "-p", "require.resolve('ws/package.json')"], cwd=ROOT / "vscode" / "bridge", text=True).strip()).parent
 ws_target = target / "node_modules" / "ws"
 shutil.copytree(ws / "lib", ws_target / "lib", dirs_exist_ok=True)
 for name in ("package.json", "index.js", "LICENSE"):
@@ -331,7 +331,7 @@ for icon in Path(__file__).with_name("icons").glob("*.png"):
 
 for state in ("rest", "working", "waiting"):
     art = subprocess.check_output(["node", "-e",
-        "process.stdout.write(require('./extension/room.cjs').renderRoom(process.argv[1]))", state], cwd=ROOT)
+        "process.stdout.write(require('./vscode/bridge/room.cjs').renderRoom(process.argv[1]))", state], cwd=ROOT)
     (target / f"ambient-{state}.svg").write_bytes(art)
 
 frame = sprites.compose(moves_source[0], 0, emotes_source[2], gear_source[1])

@@ -1,5 +1,5 @@
 // Serves the Agents workroom prototype with the repo's real sprites, icons, Field Notes, and care rules.
-// Run from the repo: node extension/prototype/serve.cjs, then open http://127.0.0.1:4192/
+// Run from the repo: node vscode/prototype/serve.cjs, then open http://127.0.0.1:4192/
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,12 +7,12 @@ const path = require('node:path');
 const repo = path.resolve(__dirname, '..', '..');
 const routes = {
     '/': path.join(__dirname, 'workroom.html'),
-    '/pet.cjs': path.join(repo, 'extension', 'pet.cjs'),
+    '/pet.cjs': path.join(repo, 'vscode', 'bridge', 'pet.cjs'),
     '/main/field-notes.json': path.join(repo, 'main', 'field-notes.json'),
     '/hearth': path.join(__dirname, 'hearth.html'),
 };
 for (const name of ['hearth-office.png', 'blobby-hearth.webp', 'blobby-hearth-still.webp', 'native-sample.png']) {
-    routes[`/${name}`] = path.join(repo, 'extension', 'tamagotchi-plugin', 'com.github.copilot', 'extensions', 'tamagotchi', 'game', 'assets', name);
+    routes[`/${name}`] = path.join(repo, 'vscode', 'canvas', 'com.github.copilot', 'extensions', 'tamagotchi', 'game', 'assets', name);
 }
 const types = { '.html': 'text/html', '.png': 'image/png', '.webp': 'image/webp', '.ttf': 'font/ttf', '.cjs': 'text/javascript', '.json': 'application/json' };
 const port = Number(process.env.PORT) || 4192;

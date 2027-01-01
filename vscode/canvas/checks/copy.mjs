@@ -105,7 +105,7 @@ export function retired(text) {
 
 async function playerText() {
     const root = new URL('../com.github.copilot/extensions/tamagotchi/', import.meta.url);
-    const game = new URL('game/', root), bridge = new URL('../../', import.meta.url);
+    const game = new URL('game/', root), bridge = new URL('../../bridge/', import.meta.url);
     // house.* is the wallpaper design study the Bridge grew out of and preview.* simulates VS Code for development;
     // players reach neither.
     const files = [new URL('server.mjs', root), ...(await readdir(game)).filter(name => /\.(?:mjs|html)$/.test(name) && !/^(?:house|preview)\.(?:html|mjs)$/.test(name))

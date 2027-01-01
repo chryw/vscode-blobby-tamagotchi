@@ -45,7 +45,7 @@ def inspect_installation(root: Path) -> tuple[list[str], list[str], list[str]]:
     parents_valid = not errors
 
     for name in SKILL_NAMES:
-        source = root / "skills" / name
+        source = root / ".github" / "skills" / name
         source_valid = True
         try:
             resolved_source = source.resolve(strict=True)
@@ -57,7 +57,7 @@ def inspect_installation(root: Path) -> tuple[list[str], list[str], list[str]]:
                 raise ValueError("SKILL.md must be a file inside the repository")
             document.read_text(encoding="utf-8")
         except (OSError, RuntimeError, UnicodeError, ValueError) as error:
-            errors.append(f"invalid source skills/{name}/SKILL.md: {error}")
+            errors.append(f"invalid source .github/skills/{name}/SKILL.md: {error}")
             source_valid = False
 
         if not parents_valid or not source_valid:
@@ -78,7 +78,7 @@ def inspect_installation(root: Path) -> tuple[list[str], list[str], list[str]]:
         try:
             target = Path(os.readlink(destination))
             if target.is_absolute() or destination.resolve(strict=True) != source:
-                raise ValueError(f"expected a relative link to skills/{name}, found {target}")
+                raise ValueError(f"expected a relative link to .github/skills/{name}, found {target}")
             # Check readability through the actual discovery path as well.
             (destination / "SKILL.md").read_text(encoding="utf-8")
         except (OSError, RuntimeError, UnicodeError, ValueError) as error:
@@ -101,7 +101,7 @@ def manual_reading_hint(root: Path) -> None:
         file=sys.stderr,
     )
     for name in SKILL_NAMES:
-        print(f"  {root / 'skills' / name / 'SKILL.md'}", file=sys.stderr)
+        print(f"  {root / '.github' / 'skills' / name / 'SKILL.md'}", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.install:
         for name in installed:
-            print(f"OK: .agents/skills/{name} -> skills/{name}")
+            print(f"OK: .agents/skills/{name} -> .github/skills/{name}")
         for name in missing:
             print(f"MISSING: .agents/skills/{name}")
         report_errors(errors)
@@ -153,10 +153,10 @@ def main(argv: list[str] | None = None) -> int:
                 raise OSError("; ".join(issues))
             destination = root / ".agents" / "skills" / name
             destination.symlink_to(
-                Path("..") / ".." / "skills" / name, target_is_directory=True
+                Path("..") / ".." / ".github" / "skills" / name, target_is_directory=True
             )
             created.append(name)
-            print(f"CREATED: .agents/skills/{name} -> ../../skills/{name}")
+            print(f"CREATED: .agents/skills/{name} -> ../../.github/skills/{name}")
     except (OSError, NotImplementedError) as error:
         print(f"ERROR: installation stopped: {error}", file=sys.stderr)
         print(

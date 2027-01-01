@@ -49,7 +49,7 @@ it anything—from a pocket companion to something no one has imagined yet.
 | Use Motion as a racing controller | [Steer in Bay Run by tilting the badge](https://store.folotoy.com/blogs/news/ai-passport-motion-bay-run?utm_source=github&utm_medium=referral&utm_campaign=ai_passport_motion&utm_content=readme_bay_run). You’ll need a Bluetooth-enabled computer with Chrome or Edge. |
 | Try an app without a device | [Play AI Pixel Pet in your browser](https://apsimulator.folotoy.com/?play=11) |
 | Set up my device or find an app | [Getting started](https://ai-passport.folotoy.com/guides/getting-started/) · [Browse apps](https://ai-passport.folotoy.com/plays/) |
-| Build a custom application with AI | [Agent instructions](/AGENTS.md) · [AI development guide](/docs/development/ai-guide.md) · [Required skills](/skills/README.md) |
+| Build a custom application with AI | [Agent instructions](/AGENTS.md) · [AI development guide](/docs/development/ai-guide.md) · [Required skills](/.github/skills/README.md) |
 | Prepare my environment and build firmware | [Environment setup](/docs/development/engineering/environment-setup.md) · [Build and test](/docs/development/engineering/build-and-test.md) |
 | Explore the board or contribute | [Hardware guide](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md) · [Contributing](/.github/CONTRIBUTING.md) |
 
@@ -61,7 +61,7 @@ it anything—from a pocket companion to something no one has imagined yet.
 ## Start development with one requirement
 
 1. Open the repository in your AI coding tool and have it read [`AGENTS.md`](/AGENTS.md).
-2. Let it check and install the [five required skills](/skills/README.md), with any permissions your environment requires.
+2. Let it check and install the [five required skills](/.github/skills/README.md), with any permissions your environment requires.
 3. Describe what you want to build. Start from `main` on a new `feature/*` branch.
 
 Copy this prompt and adapt it to your idea:
@@ -194,7 +194,7 @@ docs/                    Project docs, changelog, engineering/contribution rules
 sdkconfig.defaults       ESP32-C3, USB console, Flash, and LVGL defaults
 partitions.csv           Minimal default: NVS, PHY data, and one factory application
 dependencies.lock        Reproducible ESP-IDF Managed Component resolution
-AGENTS.md  Mandatory English AI-agent entry point
+AGENTS.md  Cross-agent entry point; full policy in .github/copilot-instructions.md
 LICENSE                  Repository license
 ```
 
@@ -208,7 +208,7 @@ provide reference material. Choose the entry that matches your task.
 | Resource | What you will find |
 | --- | --- |
 | [Development](/docs/development/README.md) | AI workflow, engineering conventions, CI, and release guidance |
-| [AI skills](/skills/README.md) | Development, environment setup, builds, device testing, and debugging |
+| [AI skills](/.github/skills/README.md) | Development, environment setup, builds, device testing, and debugging |
 | [Hardware](/docs/hardware-design/README.md) | Board facts, interface boundaries, acceptance checklists, and troubleshooting |
 | [Chinese fonts](/docs/development/engineering/lvgl-chinese-fonts.md) | Glyph coverage, widget font selection, and blank-text troubleshooting |
 | [Wi-Fi provisioning](/docs/development/engineering/wifi-provisioning.md) | Bluetooth provisioning reference and companion mini program |

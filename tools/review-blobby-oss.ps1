@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$bridge = Join-Path $root 'extension'
+$bridge = Join-Path $root 'vscode\bridge'
 if ($PSCmdlet.ParameterSetName -eq 'Refresh') {
     $installed = (Resolve-Path -LiteralPath $InstalledBridge).Path
     $manifest = Get-Content -LiteralPath (Join-Path $installed 'package.json') -Raw | ConvertFrom-Json
@@ -23,7 +23,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Refresh') {
     $sourceShared = (Resolve-Path -LiteralPath $SourceSharedDataDir).Path
 }
 
-$plugin = Join-Path $root 'extension\tamagotchi-plugin\com.github.copilot\extensions\tamagotchi'
+$plugin = Join-Path $root 'vscode\canvas\com.github.copilot\extensions\tamagotchi'
 $discovery = Join-Path $root '.github\extensions'
 $entry = Join-Path $discovery 'blobby-tamagotchi'
 $existing = Get-Item -LiteralPath $entry -ErrorAction SilentlyContinue
@@ -31,7 +31,7 @@ if ($existing -and ($existing.LinkType -ne 'Junction' -or $existing.Target -ne $
     throw "Tamagotchi discovery points somewhere else: $entry"
 }
 
-& python -B (Join-Path $root 'extension\tamagotchi-plugin\prepare.py')
+& python -B (Join-Path $root 'vscode\canvas\prepare.py')
 if ($LASTEXITCODE -ne 0) { throw 'Blobby art preparation failed.' }
 if (-not $existing) {
     New-Item -ItemType Directory -Force -Path $discovery | Out-Null

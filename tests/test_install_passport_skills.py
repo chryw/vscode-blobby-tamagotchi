@@ -33,7 +33,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
         root_patch.start()
         self.addCleanup(root_patch.stop)
         for name in INSTALLER.SKILL_NAMES:
-            source = self.root / "skills" / name
+            source = self.root / ".github" / "skills" / name
             source.mkdir(parents=True)
             (source / "SKILL.md").write_text(f"# {name}\n", encoding="utf-8")
 
@@ -58,14 +58,14 @@ class InstallPassportSkillsTest(unittest.TestCase):
     def require_directory_symlinks(self) -> None:
         """Skip when the host cannot create directory symlinks, as on Windows without Developer Mode."""
         probe = self.root / ".symlink-probe"
-        self.symlink(probe, self.root / "skills" / INSTALLER.SKILL_NAMES[0])
+        self.symlink(probe, self.root / ".github" / "skills" / INSTALLER.SKILL_NAMES[0])
         probe.unlink()
 
     def make_installation(self) -> Path:
         destination = self.root / ".agents" / "skills"
         destination.mkdir(parents=True)
         for name in INSTALLER.SKILL_NAMES:
-            self.symlink(destination / name, Path("..") / ".." / "skills" / name)
+            self.symlink(destination / name, Path("..") / ".." / ".github" / "skills" / name)
         return destination
 
     def test_missing_installation_and_default_check_do_not_write(self) -> None:
@@ -93,7 +93,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
             link = self.root / ".agents" / "skills" / name
             self.assertTrue(link.is_symlink())
             self.assertFalse(Path(os.readlink(link)).is_absolute())
-            self.assertEqual(link.resolve(), self.root / "skills" / name)
+            self.assertEqual(link.resolve(), self.root / ".github" / "skills" / name)
             snapshots[name] = link.lstat()
         code, output, errors = self.run_installer("--install")
         self.assertEqual((code, errors), (0, ""))
@@ -104,15 +104,15 @@ class InstallPassportSkillsTest(unittest.TestCase):
 
     def test_missing_final_source_prevents_all_writes(self) -> None:
         name = INSTALLER.SKILL_NAMES[-1]
-        (self.root / "skills" / name / "SKILL.md").unlink()
+        (self.root / ".github" / "skills" / name / "SKILL.md").unlink()
         code, _, errors = self.run_installer("--install")
         self.assertEqual(code, 1)
-        self.assertIn(f"invalid source skills/{name}/SKILL.md", errors)
+        self.assertIn(f"invalid source .github/skills/{name}/SKILL.md", errors)
         self.assertFalse((self.root / ".agents").exists())
 
     def test_unreadable_source_prevents_all_writes(self) -> None:
         original = Path.read_text
-        unreadable = self.root / "skills" / INSTALLER.SKILL_NAMES[-1] / "SKILL.md"
+        unreadable = self.root / ".github" / "skills" / INSTALLER.SKILL_NAMES[-1] / "SKILL.md"
 
         def read(path: Path, *args, **kwargs):
             if path == unreadable:
@@ -127,7 +127,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
 
     def test_check_rejects_missing_source_after_installation(self) -> None:
         self.make_installation()
-        (self.root / "skills" / INSTALLER.SKILL_NAMES[0] / "SKILL.md").unlink()
+        (self.root / ".github" / "skills" / INSTALLER.SKILL_NAMES[0] / "SKILL.md").unlink()
         code, _, errors = self.run_installer("--check")
         self.assertEqual(code, 1)
         self.assertIn("invalid source", errors)
@@ -137,7 +137,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
         destination.mkdir(parents=True)
         name = INSTALLER.SKILL_NAMES[-1]
         link = destination / name
-        wrong = Path("..") / ".." / "skills" / INSTALLER.SKILL_NAMES[0]
+        wrong = Path("..") / ".." / ".github" / "skills" / INSTALLER.SKILL_NAMES[0]
         self.symlink(link, wrong)
         code, _, errors = self.run_installer("--install")
         self.assertEqual(code, 1)
@@ -149,7 +149,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
         destination = self.root / ".agents" / "skills"
         destination.mkdir(parents=True)
         name = INSTALLER.SKILL_NAMES[0]
-        self.symlink(destination / name, self.root / "skills" / name)
+        self.symlink(destination / name, self.root / ".github" / "skills" / name)
         code, _, errors = self.run_installer("--check")
         self.assertEqual(code, 1)
         self.assertIn("expected a relative link", errors)
@@ -225,7 +225,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ai-passport-skill-external-") as external:
             target = Path(external) / "SKILL.md"
             target.write_text("outside", encoding="utf-8")
-            source = self.root / "skills" / INSTALLER.SKILL_NAMES[0] / "SKILL.md"
+            source = self.root / ".github" / "skills" / INSTALLER.SKILL_NAMES[0] / "SKILL.md"
             source.unlink()
             self.symlink(source, target, directory=False)
             code, _, errors = self.run_installer("--install")
@@ -251,7 +251,7 @@ class InstallPassportSkillsTest(unittest.TestCase):
         self.assertIn("created links and directories were kept", errors)
         self.assertEqual(output.count("CREATED:"), 2)
         for name in INSTALLER.SKILL_NAMES:
-            self.assertIn(str(self.root / "skills" / name / "SKILL.md"), errors)
+            self.assertIn(str(self.root / ".github" / "skills" / name / "SKILL.md"), errors)
         self.assertEqual(
             {path.name for path in (self.root / ".agents" / "skills").iterdir()},
             set(INSTALLER.SKILL_NAMES[:2]),

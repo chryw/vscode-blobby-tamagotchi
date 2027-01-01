@@ -5,11 +5,11 @@ managed_components/
 .vscode/
 .idea/
 
-# Generated repository-local links; canonical skill sources live in skills/.
+# Generated repository-local links; canonical skill sources live in .github/skills/.
 /.agents/skills/passport-develop
 /.agents/skills/passport-setup
 /.agents/skills/passport-build
 /.agents/skills/passport-device-test
 /.agents/skills/passport-debug
-/extension/node_modules/
-/extension/tamagotchi-plugin/com.github.copilot/extensions/tamagotchi/game/assets/
+/vscode/bridge/node_modules/
+/vscode/canvas/com.github.copilot/extensions/tamagotchi/game/assets/

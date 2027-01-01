@@ -18,7 +18,11 @@
 ## AI 工作流
 
 - [ai-guide.zh_CN.md](ai-guide.zh_CN.md)：AI 开发工作流（面向 AI 编程助手：上下文建立、需求拆解、BSP 边界、验收交付格式）。
-- [核心 AI 技能](../../skills/README.zh_CN.md)：开发、环境准备、构建、真机测试及诊断，包含安装和使用示例。
+- [核心 AI 技能](../../.github/skills/README.zh_CN.md)：开发、环境准备、构建、真机测试及诊断，包含安装和使用示例。
+
+## 项目开发
+
+- [Blobby Tamagotchi](blobby-tamagotchi.zh_CN.md)：固件与 VS Code 配套扩展结构、canvas 开发、设计约束和检查。
 
 ## 工程约定（engineering）
 

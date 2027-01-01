@@ -70,10 +70,10 @@ VENDORED_DOC_ROOTS: tuple[str, ...] = (
 
 ## 放置位置
 
-- 仓库根目录仅保留英文 AI 入口 `AGENTS.md`、可选的 fork README 文件、许可证、构建清单和 ESP-IDF 配置。
+- 仓库根目录仅保留双语 AI 入口 `AGENTS.md`、可选的 fork README 文件、许可证、构建清单和 ESP-IDF 配置。完整 AI 规范与任务路由位于 `.github/copilot-instructions.md`。
 - 项目说明与变更历史放入 `docs/`，按协作、开发、硬件和软件职责分类。
 - GitHub 自动识别的社区文档、模板、Issue Form 和 workflow 放入 `.github/`。
-- 可复用资源放入 `assets/`，项目 skill 放入 `skills/`，自动化脚本放入 `tools/`。
+- 可复用资源放入 `assets/`，项目 skill 放入 `.github/skills/`，自动化脚本放入 `tools/`。
 - 仓库检查会拒绝新增其它根目录 Markdown。不要为了显眼而把文档放根目录，应从 `docs/README.md` 建立入口。
 - 根 README 的内容范围跟分支模型一致：`main` 分支的 README 介绍托管在各分支上的应用；如果直接在 `main` 上开发，则改为介绍 `main` 自己的功能。其它分支的根 README 只介绍本分支的应用，不得列出或介绍其它分支的应用。
 

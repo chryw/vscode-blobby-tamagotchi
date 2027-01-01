@@ -27,12 +27,12 @@ Each skill must contain at least `SKILL.md` with YAML frontmatter defining `name
 ## Required preparation, handled by the AI
 
 The five `passport-*` skills above are required, not optional recommendations.
-Follow the [required-skill policy](../AGENTS.md#required-ai-skills): the AI checks
+Follow the [required-skill policy](../copilot-instructions.md#required-ai-skills): the AI checks
 availability before development and installs any missing skills itself. It
 chooses the method appropriate to the active AI tool, operating system, and
 permissions; the user does not need to supply installation instructions.
 
-Use the maintained sources in this repository's `skills/` directory. The
+Use the maintained sources in this repository's `.github/skills/` directory. The
 repository installer is an available helper, not a mandatory installation
 method. Do not assume that every AI tool has the same discovery conventions.
 Consult the active tool's documentation when needed; for Codex, see the

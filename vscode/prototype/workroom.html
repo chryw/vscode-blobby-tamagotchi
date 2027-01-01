@@ -306,7 +306,7 @@
       <article class="card"><p class="eyebrow">VS Code · already native</p><h3>The pet and its gestures</h3>
         <ul><li>One Blobby, docked above the composer</li><li>Click reactions, wake on click, drag and throw</li><li>Work poses: typing, rendering, clapping</li><li>Right-click menu: Achievements, size, color, hide</li></ul></article>
       <article class="card"><p class="eyebrow">Your extension · buildable now</p><h3>Rules, panel, room art</h3>
-        <ul><li><code>extension/pet.cjs</code>: the Passport’s care rules, tested</li><li>Workroom webview in Session Details</li><li>Room art from the same decor choices</li><li>Optional save import; works with no device</li></ul></article>
+        <ul><li><code>vscode/bridge/pet.cjs</code>: the Passport’s care rules, tested</li><li>Workroom webview in Session Details</li><li>Room art from the same decor choices</li><li>Optional save import; works with no device</li></ul></article>
       <article class="card"><p class="eyebrow">Upstream asks · small hooks</p><h3>Let the extension join in</h3>
         <ul><li>Contribute items to the pet’s context menu</li><li>Hear Pat and Hug from click and hold</li><li>Scene layer with named perches (bean bag)</li><li>Hint a mood pose: asleep, dizzy, grumpy</li></ul></article>
     </div>
@@ -320,7 +320,7 @@
     </details>
     <details>
       <summary>What is simulated here</summary>
-      <p>Session events, the pet menu hook, perches, and the Passport import are simulated. The care numbers come from <code>extension/pet.cjs</code>, and the Field Notes come from <code>main/field-notes.json</code>. Nothing writes to a real Passport, a VS Code profile, or native pet state. Sync remains a follow-up: each device keeps its own copy for now.</p>
+      <p>Session events, the pet menu hook, perches, and the Passport import are simulated. The care numbers come from <code>vscode/bridge/pet.cjs</code>, and the Field Notes come from <code>main/field-notes.json</code>. Nothing writes to a real Passport, a VS Code profile, or native pet state. Sync remains a follow-up: each device keeps its own copy for now.</p>
     </details>
   </section>
 </main>

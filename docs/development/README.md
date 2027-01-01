@@ -9,7 +9,11 @@ This directory contains AI Passport engineering rules and reusable workflows, gr
 ## AI workflow
 
 - [ai-guide.md](ai-guide.md): AI-assisted development workflow.
-- [Core AI skills](../../skills/README.md): development, setup, build, device testing, and diagnosis; installation and usage examples.
+- [Core AI skills](../../.github/skills/README.md): development, setup, build, device testing, and diagnosis; installation and usage examples.
+
+## Project development
+
+- [Blobby Tamagotchi](blobby-tamagotchi.md): firmware and VS Code companion structure, canvas development, design constraints, and checks.
 
 ## Engineering
 

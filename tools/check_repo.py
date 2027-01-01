@@ -28,6 +28,7 @@ SECRET_PATTERNS = {
 }
 ROOT_MARKDOWN_ALLOWLIST = {
     "AGENTS.md",
+    "AGENTS.zh_CN.md",
     "README.md",
 }
 ROOT_README_RE = re.compile(r"README(?:\.[A-Za-z0-9_-]+)?\.md\Z")
@@ -244,8 +245,7 @@ def check_document_languages(
         chinese_path = path.with_name(chinese_name)
         # Blobby's product content is English-only; keep upstream pairs enforced.
         english_only = path.relative_to(ROOT).as_posix() in {
-            "AGENTS.md",
-            "skills/blobby-quiz-curator/SKILL.md",
+            ".github/skills/blobby-quiz-curator/SKILL.md",
         }
         if chinese_path not in markdown and not english_only:
             errors.append(

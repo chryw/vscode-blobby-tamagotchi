@@ -12,8 +12,9 @@ guaranteed.
 - Hardware facts, wiring, and known traps: read
   [`README.md`](/docs/README.md) and the
   [AI Hardware Development Guide](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md).
-- AI agent workflow and engineering rules: read
-  [`AGENTS.md`](/AGENTS.md) and its rule index.
+- AI agent workflow and engineering rules: start with
+  [`AGENTS.md`](/AGENTS.md), then follow its link to the full
+  [repository instructions](/.github/copilot-instructions.md).
 - Security vulnerabilities, credentials, or exploitable details: follow
   [`SECURITY.md`](/.github/SECURITY.md) and report privately.
 - Ordinary bugs: open a GitHub issue with the board revision, firmware version,

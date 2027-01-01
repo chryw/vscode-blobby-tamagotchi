@@ -21,7 +21,7 @@ Read `main/field-notes.json` as the working pack and format example.
    order. Reorder freely, but keep the ID, slot, and reason of retired cards
    in `retired` and never reuse them. Increment the pack version and set the
    generation date for each new bundle.
-6. Run `python3 skills/blobby-quiz-curator/validate_pack.py main/field-notes.json`.
+6. Run `python3 .github/skills/blobby-quiz-curator/validate_pack.py main/field-notes.json`.
    Review the title, longest choices, and takeaways at 240 x 320 before release.
    Hand the reviewed pack and a source summary to the maintainer. Do not publish
    or flash from this workflow.

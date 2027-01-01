@@ -64,7 +64,7 @@ run_static_checks() {
 
     python3 tools/check_repo.py
     python3 tools/check_glyphs.py
-    python3 skills/blobby-quiz-curator/validate_pack.py main/field-notes.json
+    python3 .github/skills/blobby-quiz-curator/validate_pack.py main/field-notes.json
 
     actionlint_bin="$(resolve_actionlint)"
     if [[ -n "${actionlint_bin}" ]]; then

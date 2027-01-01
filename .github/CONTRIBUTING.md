@@ -10,8 +10,9 @@ second development; the fork conventions are in
 
 ## Before you start
 
-- Read [`AGENTS.md`](/AGENTS.md): it is the authoritative entry and index for the
-  rules an AI agent should follow. It is not a replacement for this guide.
+- Start with [`AGENTS.md`](/AGENTS.md), then follow its link to
+  [`.github/copilot-instructions.md`](/.github/copilot-instructions.md) for the
+  full AI-agent rules and task routing. This is not a replacement for this guide.
 - Read [`README.md`](/docs/README.md) for the hardware capability contract,
   and the [AI Hardware Development Guide](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.md)
   for the complete hardware context.

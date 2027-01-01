@@ -17,7 +17,7 @@
 
 ## 如何添加一个 skill
 
-1. 在 `skills/` 下新建以 skill 名命名的目录。
+1. 在 `.github/skills/` 下新建以 skill 名命名的目录。
 2. 目录内新建 `SKILL.md`，顶部写 `name` + `description` frontmatter。
 3. 视需要增加 `references/`、`scripts/`、`assets/` 子目录。
 4. 在本 `README.md` 的索引表中登记该 skill 的名称与一句话说明。
@@ -38,11 +38,11 @@
 ## 必需准备，由 AI 自行完成
 
 上表中的五个 `passport-*` 技能是必需项，不是可选建议。遵循
-[必需技能规范](../AGENTS.md#required-ai-skills)：AI 在开发前自行检查可用性，
+[必需技能规范](../copilot-instructions.zh_CN.md#required-ai-skills)：AI 在开发前自行检查可用性，
 缺少时自行安装。具体方式由 AI 根据当前工具、操作系统和权限决定，用户
 无需提供安装方法或命令。
 
-使用本仓库 `skills/` 中维护的源文件。仓库安装助手是可选工具，不是强制
+使用本仓库 `.github/skills/` 中维护的源文件。仓库安装助手是可选工具，不是强制
 安装方式。不能假定所有 AI 工具都采用相同的发现规则；需要时查阅所用工具
 的文档，Codex 可参考[官方技能指南](https://learn.chatgpt.com/docs/build-skills)。
 

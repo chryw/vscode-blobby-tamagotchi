@@ -8,7 +8,7 @@
 
 ## 开始之前
 
-- 先读 [`AGENTS.md`](/AGENTS.md)：它是 AI agent 应遵循规则的权威入口与索引，不是本指南的替代品。
+- 从 [`AGENTS.md`](/AGENTS.md) 开始，再按其链接阅读[完整 AI agent 规范与任务路由](/.github/copilot-instructions.zh_CN.md)。这不能替代本指南。
 - 先读 [`README.zh_CN.md`](/docs/README.zh_CN.md) 的硬件能力契约，以及
   [AI 硬件开发指南](/docs/hardware-design/AI_HARDWARE_DEVELOPMENT_GUIDE.zh_CN.md) 的完整硬件上下文。
 - 参与社区时请遵守 [`CODE_OF_CONDUCT.zh_CN.md`](/.github/CODE_OF_CONDUCT.zh_CN.md)；普通使用问题见 [`SUPPORT.zh_CN.md`](/.github/SUPPORT.zh_CN.md)。

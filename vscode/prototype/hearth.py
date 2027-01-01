@@ -95,7 +95,7 @@ def office_scene():
 
 
 if __name__ == "__main__":
-    # The Agents background is the pixelcore scene in extension/prototype/blobby-house/main.js.
+    # The Agents background is the pixelcore scene in vscode/prototype/blobby-house/main.js.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { CONTEXT, EMOTE_RULES, MOVE_RULES, agentStatus, idleGoal, idlePose, matches } from '../com.github.copilot/extensions/tamagotchi/game/behavior.mjs';
 
-const P = createRequire(import.meta.url)('../../pet.cjs');
+const P = createRequire(import.meta.url)('../../bridge/pet.cjs');
 const contexts = () => CONTEXT.mood.flatMap(mood => CONTEXT.status.flatMap(status => CONTEXT.place.flatMap(place =>
     CONTEXT.spot.flatMap(spot => CONTEXT.walking.map(walking => ({ mood, status, place, spot, walking }))))))
     // The desk is in the Office.
